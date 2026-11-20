@@ -26,3 +26,10 @@ install: all
 	install -m 644 $(BUNDLE)/*.ttl "$(APPDIR)/build/lv2/sonix.lv2"
 	install -m 755 desktop/sonix-pro "$(DESTDIR)$(PREFIX)/bin"
 	install -m 644 desktop/tech.ttox.SoniXPro.desktop "$(DESTDIR)$(PREFIX)/share/applications"
+
+.PHONY: check
+check: all
+	python3 -m unittest discover -s tests -p 'test_*.py'
+	$(CXX) -std=c++17 -O2 -Wall tests/processor_test.cpp native/processor.cpp -o build/processor-test $(shell pkg-config --cflags lv2)
+	build/processor-test
+	bash tests/studio-session.sh

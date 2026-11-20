@@ -137,7 +137,7 @@ Project-Website: https://www.ttox.tech
 | ID | One commit | Verification |
 |---|---|---|
 | S06.01 | `feat(presets): define the portable versioned schema` | Validate positive/negative gains, Q and frequency. Reject NaN, invalid ranges and unknown future versions. |
-| S06.02 | `feat(presets): save named user presets atomically` | Interrupt a write. Last complete preset remains readable. |
+| S06.02 | `feat(presets): save named user presets atomically` | Inject open, write, close and replace failures. Preserve the previous preset and unsaved edits, show the failure, then retry, restart and verify the rendered response. |
 | S06.03 | `feat(presets): load a preset into the live engine` | GUI values and measured DSP response match the stored preset. |
 | S06.04 | `feat(presets): export portable preset files` | Export excludes local endpoints and hardware identifiers. |
 | S06.05 | `feat(presets): import validated preset files` | Round-trip preserves response. Invalid input preserves current state. |

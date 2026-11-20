@@ -41,6 +41,8 @@ Offline rendering and manual live playback were exercised on a Linux PipeWire se
 
 ## Project planning
 
+- [Source audit and measurements](docs/CODEBASE-AUDIT.md) · [Searchable source atlas](docs/audit/source-atlas.html)
+
 - [Product requirements](docs/PRD.md)
 - [Phase and sprint development plan](docs/DEVELOPMENT-PLAN.md)
 

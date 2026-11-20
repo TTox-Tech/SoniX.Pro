@@ -41,9 +41,13 @@ Offline rendering and manual live playback were exercised on a Linux PipeWire se
 
 ## Project planning
 
-- [Source audit and measurements](docs/CODEBASE-AUDIT.md) · [Searchable source atlas](docs/audit/source-atlas.html)
-
+- [Source audit and measurements](docs/CODEBASE-AUDIT.md) · [Source atlas](docs/audit/source-atlas.html) (open the HTML locally to search)
+- [Inventory of 433 upstream issues](docs/audit/FXSOUND-ISSUES.md)
 - [Product requirements](docs/PRD.md)
 - [Phase and sprint development plan](docs/DEVELOPMENT-PLAN.md)
+
+## Contributing
+
+Start with the milestone table, then use the issue and pull request guidance to propose a change or share measurements from your Linux setup. [Contributor guide](CONTRIBUTING.md)
 
 **TTox.Tech** · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)

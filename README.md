@@ -1,10 +1,36 @@
 # SoniX.Pro
 
-SoniX.Pro is an open-source Linux desktop audio enhancer in development. The proposed GUI starts on CachyOS, with separate qualification planned for Ubuntu, Kali, Parrot OS and a multimedia AppVM on Qubes OS. The current prototype provides command-line file processing and live Linux playback through FFmpeg.
+SoniX.Pro is a native Linux stereo playback enhancer. Its first desktop build runs GTK 4 controls and an original C++ audio processor inside a client-owned PipeWire filter. CachyOS is the initial development platform.
 
-## Requirements
+## Run the desktop studio
 
-Install Python 3.9 or newer and put FFmpeg on PATH. Linux live mode requires `pactl`, a running PulseAudio or PipeWire-Pulse session, and an FFmpeg build with Pulse input and output. Install FFmpeg separately.
+From the repository root, run:
+
+```sh
+make run
+```
+
+Build dependencies are GNU Make, a C/C++17 toolchain, pkg-config, PipeWire development headers and LV2 headers. Runtime dependencies are Python 3.9+, PyGObject with GTK 4, PipeWire with its LV2 filter-graph plugin, WirePlumber, PipeWire-Pulse, `pw-cli`, `pw-dump` and `pactl`. For the CachyOS/Arch package names:
+
+```sh
+sudo pacman -S --needed base-devel pipewire pipewire-audio pipewire-pulse wireplumber lv2 gtk4 python-gobject libpulse
+```
+
+Select your speakers or headphones and click **Enable playback**. SoniX.Pro registers a stereo sink and makes it the session default after both playback channels are connected. Default-following players can move while running. If a player pins its own output, select SoniX.Pro in that player's audio settings. **Dry bypass** keeps the route active and passes the original samples. **Disable playback** and **Quit** release the route and restore the previous default if SoniX.Pro still owns it.
+
+The Effects tab controls presence EQ, a short stereo ambience delay, stereo width, dynamic boost, bass EQ and digital master gain. The Equalizer tab provides ten bands. The stereo meters read the processor’s actual output peaks in dBFS. The enhanced path has a sample-peak ceiling of 0.98. The controls use original processing. Named user presets are stored in `$XDG_CONFIG_HOME/sonix-pro/presets` (normally `~/.config/sonix-pro/presets`).
+
+For a desktop launcher, run `make install` (default prefix `~/.local`) and ensure its `bin` directory is on the desktop session PATH. To run from an existing build use `python3 -m sonix studio`.
+
+## Audio verification
+
+Run `make check` to exercise preset storage, the DSP and the desktop audio session. The desktop test can also be run alone with `bash tests/studio-session.sh` after building. The test starts private PipeWire, PipeWire-Pulse, WirePlumber policy and GTK Broadway sessions. It plays stereo tones before activation, measures output from the target monitor, drives GUI controls, saves and reloads a preset, checks bypass and Quit, and kills an active engine to check cleanup. It requires the test tools `dbus-run-session`, `gtk4-broadwayd`, `pacat`, `parec` and `timeout`.
+
+Hardware latency, Bluetooth and suspend/resume behaviour, desktop accessibility and qualification on Ubuntu, Kali, Parrot and Qubes AppVM remain open. Per-app routing rules, advanced EQ layouts and additional preset-library tools are future milestones.
+
+## CLI requirements
+
+The existing command-line renderer and manual live mode use FFmpeg on PATH. CLI live mode also requires `pactl`, a running PulseAudio or PipeWire-Pulse session and an FFmpeg build with Pulse input and output.
 
 ## Offline rendering
 
@@ -37,7 +63,7 @@ Both modes apply optional gain and a final peak limiter.
 
 ## Development status
 
-Offline rendering and manual live playback were exercised on a Linux PipeWire session. GUI milestones and distribution support are subject to the qualification gates in the project plans.
+Offline rendering and manual live playback were exercised on a Linux PipeWire session. The native studio has additional isolated end-to-end tests. See the project plans for distribution qualification.
 
 ## Project planning
 

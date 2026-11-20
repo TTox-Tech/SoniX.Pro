@@ -33,6 +33,10 @@ The 20 November 2026 snapshot contained 433 issues, including 167 open and 266 c
 | Screen-reader barriers, fixed-size controls and app-specific routing affect everyday use. [#17](https://github.com/fxsound2/fxsound-app/issues/17) · [#514](https://github.com/fxsound2/fxsound-app/issues/514) · [#530](https://github.com/fxsound2/fxsound-app/issues/530) | Make the core flow accessible in the first GUI. Evaluate app rules after route recovery passes. | R09, R13 |
 | The Arch/CachyOS request led to an unofficial Qt/PipeWire implementation. Its author reported testing on one Arch setup. [#639 discussion](https://github.com/fxsound2/fxsound-app/issues/639#issuecomment-6618268889) | Use the port as a listening and routing reference. SoniX.Pro ships original implementation and assets with its own qualification results. | R01, R11 |
 
+## What the source audit adds
+
+The prototype left a virtual sink registered after forced termination. The reference DSP retained master gain with effects powered off and EQ enabled. Both observations affect what a listener can expect from **Off**, **Bypass** and **Quit**. R04 needs a server inventory before and after process death. R06 needs a sample comparison with deliberately non-neutral gain. A traced preset-save failure path also adds a recovery requirement to R08. A failed write must leave the edit recoverable, show the failure and allow retry. The audit links each case to its source, measurement or acceptance test. [Codebase audit and measurements](CODEBASE-AUDIT.md)
+
 ## Delivery boundary
 
 | Gate | Included |

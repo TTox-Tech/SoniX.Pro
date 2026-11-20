@@ -66,7 +66,7 @@ Project-Website: https://www.ttox.tech
 | ID | One commit | Verification |
 |---|---|---|
 | S02.01 | `feat(routing): enumerate eligible playback endpoints` | Two same-name devices keep distinct IDs. Virtual self-output is excluded. |
-| S02.02 | `feat(routing): expose a session-owned stereo sink` | Sink appears once and disappears when its owner exits. |
+| S02.02 | `feat(routing): expose a session-owned stereo sink` | Observe one registered sink. Compare server inventories after normal exit, SIGTERM and SIGKILL, both during activation and after confirmed audio flow. The owned sink disappears in each case. |
 | S02.03 | `feat(routing): link processed output to the selected endpoint` | Stereo channel-ID fixture reaches the intended endpoint once. |
 | S02.04 | `feat(routing): route new default-following streams on enable` | Player started after activation uses the graph. |
 | S02.05 | `feat(routing): move eligible active streams on enable` | Already-playing browser follows the graph. Explicitly pinned streams keep their targets. |

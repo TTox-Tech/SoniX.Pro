@@ -1,0 +1,108 @@
+"""Own a stereo PipeWire filter in this process and control it off the audio thread."""
+import ctypes
+import json
+import os
+from pathlib import Path
+import subprocess
+import time
+from uuid import uuid4
+
+from .profiles import validate
+
+BUILD = Path(__file__).resolve().parents[1] / "build"
+PREFIX = "sonix_pro_"
+
+def command(*args):
+    result = subprocess.run(args, capture_output=True, text=True, timeout=4)
+    if result.returncode:
+        raise RuntimeError(result.stderr.strip() or f"{args[0]} exited with status {result.returncode}")
+    return result.stdout.strip()
+
+def devices():
+    return {s["name"]: s.get("description") or s["name"] for s in
+            json.loads(command("pactl", "-f", "json", "list", "sinks"))
+            if not s["name"].startswith(PREFIX) and s["name"] != "auto_null"
+            and {"front-left", "front-right"} <= set(s["channel_map"].split(","))}
+
+class Session:
+    def __init__(self):
+        self.handle = None
+        self.library = None
+        self.previous = ""
+        self.name = PREFIX + uuid4().hex
+        self.target = ""
+        self.node = None
+
+    def graph_state(self):
+        objects = json.loads(command("pw-dump"))
+        nodes = {o["info"]["props"].get("node.name"): o["id"] for o in objects
+                 if o["type"].endswith(":Node")}
+        links = [o["info"] for o in objects if o["type"].endswith(":Link")]
+        source = nodes.get(self.name + "_out")
+        destination = nodes.get(self.target)
+        channels = {link["input-port-id"] for link in links
+                    if link["output-node-id"] == source and link["input-node-id"] == destination
+                    and link["state"] in ("active", "paused")}
+        return nodes.get(self.name), len(channels) >= 2
+
+    def open(self, target, values):
+        validate(values)
+        if self.handle:
+            raise RuntimeError("Playback is already enabled.")
+        if target not in devices():
+            raise RuntimeError("Selected output is unavailable.")
+        self.previous = command("pactl", "get-default-sink")
+        if self.previous.startswith(PREFIX):
+            raise RuntimeError("Another SoniX.Pro route is active.")
+        self.target = target
+        if self.library is None:
+            os.environ["LV2_PATH"] = os.pathsep.join(filter(None, (str(BUILD / "lv2"), os.getenv("LV2_PATH"))))
+            self.library = ctypes.CDLL(str(BUILD / "session.so"))
+            self.library.sonix_open.argtypes = [ctypes.c_char_p]
+            self.library.sonix_open.restype = ctypes.c_void_p
+            self.library.sonix_close.argtypes = [ctypes.c_void_p]
+            self.library.sonix_close.restype = None
+        config = {"node.description": "SoniX.Pro", "audio.channels": 2, "audio.position": ["FL","FR"],
+                  "filter.graph": {"nodes": [{"type": "lv2", "name": "studio",
+                    "plugin": "https://www.ttox.tech/sonix/stereo", "control": dict(values, Dry=0)}],
+                    "inputs": ["studio:Left","studio:Right"], "outputs": ["studio:OutLeft","studio:OutRight"]},
+                  "capture.props": {"node.name": self.name, "media.class": "Audio/Sink", "priority.session": 1},
+                  "playback.props": {"node.name": self.name + "_out", "target.object": target,
+                    "node.dont-fallback": True, "node.dont-move": True, "node.passive": True}}
+        self.handle = self.library.sonix_open(json.dumps(config).encode())
+        if not self.handle:
+            raise RuntimeError("Could not create the PipeWire filter. Check the build and PipeWire LV2 support.")
+        try:
+            deadline = time.monotonic() + 4
+            while time.monotonic() < deadline:
+                self.node, linked = self.graph_state()
+                if self.node is not None and linked:
+                    break
+                time.sleep(0.08)
+            else:
+                raise RuntimeError("Could not connect both channels to the selected output.")
+            command("pactl", "set-default-sink", self.name)
+        except Exception:
+            self.close()
+            raise
+
+    def update(self, values, dry=False):
+        validate(values)
+        if self.handle:
+            # Match the node name again after a server restart to avoid acting on a reused ID.
+            node, linked = self.graph_state()
+            if node != self.node or not linked:
+                raise RuntimeError("Selected output disconnected. Disable and retry when it returns.")
+            params = []
+            for key, value in dict(values, Dry=int(dry)).items():
+                params.extend(["studio:" + key, float(value)])
+            command("pw-cli", "set-param", str(node), "Props", json.dumps({"params": params}))
+
+    def close(self):
+        if self.handle:
+            try:
+                if command("pactl", "get-default-sink") == self.name and self.previous in devices():
+                    command("pactl", "set-default-sink", self.previous)
+            finally:
+                self.library.sonix_close(self.handle)
+                self.handle = self.node = None

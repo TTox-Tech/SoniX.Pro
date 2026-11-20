@@ -38,3 +38,10 @@ Both modes apply optional gain and a final peak limiter.
 ## Development status
 
 Offline rendering and manual live playback were exercised on a Linux PipeWire session. GUI milestones and distribution support are subject to the qualification gates in the project plans.
+
+## Project planning
+
+- [Product requirements](docs/PRD.md)
+- [Phase and sprint development plan](docs/DEVELOPMENT-PLAN.md)
+
+**TTox.Tech** · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)

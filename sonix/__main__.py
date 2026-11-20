@@ -20,6 +20,7 @@ def gain_value(text):
 def main():
     parser = argparse.ArgumentParser(prog="sonix", description="SoniX.Pro audio enhancer")
     commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("studio", help="Open the native Linux desktop studio")
     render = commands.add_parser("render", help="Apply effects and export a 24-bit WAV")
     render.add_argument("source", type=Path)
     render.add_argument("destination", type=Path)
@@ -32,6 +33,12 @@ def main():
         command.add_argument("--gain", type=gain_value, default=0.0, metavar="DB")
 
     args = parser.parse_args()
+    if args.command == "studio":
+        try:
+            from .studio import run
+        except (ImportError, ValueError) as error:
+            parser.error(f"GTK 4 and PyGObject are required: {error}")
+        return run()
     ffmpeg = shutil.which("ffmpeg")
     if ffmpeg is None:
         parser.error("FFmpeg must be installed and available on PATH.")

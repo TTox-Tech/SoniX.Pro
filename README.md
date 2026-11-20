@@ -26,6 +26,8 @@ For a desktop launcher, run `make install` (default prefix `~/.local`) and ensur
 
 Run `make check` to exercise preset storage, the DSP and the desktop audio session. The desktop test can also be run alone with `bash tests/studio-session.sh` after building. The test starts private PipeWire, PipeWire-Pulse, WirePlumber policy and GTK Broadway sessions. It plays stereo tones before activation, measures output from the target monitor, drives GUI controls, saves and reloads a preset, checks bypass and Quit, and kills an active engine to check cleanup. It requires the test tools `dbus-run-session`, `gtk4-broadwayd`, `pacat`, `parec` and `timeout`.
 
+`make fixtures` writes the deterministic stereo reference fixtures to `build/fixtures` and checks them against `tests/fixtures.sha256`. Each file is a two-channel 32-bit float WAV at 44.1 kHz and 48 kHz: silence, a −6 dBFS impulse at 100 ms, 1 kHz level steps from −60 to −3 dBFS, −20 dBFS tones at the ten equalizer centres, and a channel-identity signal with a left-only 1 kHz tone followed by a right-only 2 kHz tone. Samples lie on the 24-bit grid so the checksums stay stable across Python versions.
+
 Hardware latency, Bluetooth and suspend/resume behaviour, desktop accessibility and qualification on Ubuntu, Kali, Parrot and Qubes AppVM remain open. Per-app routing rules, advanced EQ layouts and additional preset-library tools are future milestones.
 
 ## CLI requirements

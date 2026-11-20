@@ -27,6 +27,11 @@ install: all
 	install -m 755 desktop/sonix-pro "$(DESTDIR)$(PREFIX)/bin"
 	install -m 644 desktop/tech.ttox.SoniXPro.desktop "$(DESTDIR)$(PREFIX)/share/applications"
 
+.PHONY: fixtures
+fixtures:
+	python3 tests/fixtures.py build/fixtures >/dev/null
+	cd build/fixtures && sha256sum --quiet -c ../../tests/fixtures.sha256
+
 .PHONY: check
 check: all
 	python3 -m unittest discover -s tests -p 'test_*.py'

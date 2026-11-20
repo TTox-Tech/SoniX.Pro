@@ -105,7 +105,7 @@ Project-Website: https://www.ttox.tech
 | S04.03 | `feat(dsp): implement the ten-band equalizer` | Each centre-frequency gain meets the PRD tolerance with other bands neutral. |
 | S04.04 | `feat(dsp): smooth live parameter transitions` | Slider sweeps avoid step discontinuities and leave the stream running. |
 | S04.05 | `feat(dsp): limit output sample peaks` | Full-scale fixture stays under the configured ceiling. Record gain reduction. |
-| S04.06 | `feat(dsp): implement dry unity bypass` | Time-aligned dry output matches input. Repeated toggles keep the route intact. |
+| S04.06 | `feat(dsp): implement dry unity bypass` | Time-aligned bypass output matches the input with EQ enabled, master at −6 dB and limiter engaged before bypass. Repeated toggles keep the route intact. |
 | S04.07 | `feat(dsp): expose input and output peak readings` | Calibrated silence and tone fixtures produce expected readings in dBFS. |
 | S04.08 | `feat(engine): process the live route through the DSP chain` | Record live output and compare with the same offline fixture chain. |
 

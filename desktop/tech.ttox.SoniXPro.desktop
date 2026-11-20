@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=SoniX.Pro
+GenericName=Stereo audio enhancer
+Comment=Adjust playback effects and equalizer settings
+Exec=sonix-pro
+Icon=audio-volume-high
+Terminal=false
+Categories=AudioVideo;Audio;Mixer;

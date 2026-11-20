@@ -1,10 +1,67 @@
 # SoniX.Pro | Phase and sprint delivery plan
 
-**Planning draft v1.0 · 20 November 2026**
+**Planning draft v2.0 · 20 November 2026** · supersedes v1.0 of the same date
 
 **Delivery owner** — TTox.Tech · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)
 
 The plan delivers a native Linux playback enhancer, beginning with a CachyOS hardware alpha. Each row in the sprint register represents **one proposed atomic Git commit** and includes the observation that makes it reviewable. All implementation rows are planned. The product contract and quality budgets are in the [PRD](PRD.md).
+
+## What v2.0 changes
+
+v2.0 keeps the v1.0 sprint register (S01–S12) and its requirement mapping unchanged. It adds three things:
+
+1. **Implementation status.** The `feature/linux-studio` branch delivered an early desktop studio ahead of the planned order. The status table below records which rows that work touches. A row stays open until its own verification evidence is attached.
+2. **A capability audit against FxSound and EasyEffects.** The audit asks which everyday conveniences listeners expect from a playback enhancer and which of them the v1.0 plan leaves out.
+3. **Proposed requirements R15–R24 and a proposed Phase F (S13–S16).** These are **proposals only**. They are not part of the [PRD](PRD.md) contract, carry no release commitment and need owner approval before any row is scheduled. Approving one means first adding it to the PRD with its acceptance case, then moving its sprint rows into an existing or new phase.
+
+## Implementation status at v2.0
+
+The studio work replaces the CLI-only prototype with a GTK 4 window and an original C++ processor running inside a client-owned PipeWire filter. The PRD proposed Qt 6 as a starting choice. GTK 4 is the implemented choice and should be confirmed at the S01.06 architecture decision. Evidence comes from the commits on `feature/linux-studio` and `make check`. Hardware evidence is still outstanding.
+
+| Area | Delivered on the studio branch | Rows touched | Still open before the row can close |
+|---|---|---|---|
+| Routing | Session-owned stereo sink, default switch after both channels link, moving default-following players, restoring the previous default on Disable/Quit, cleanup after an engine kill | S02.02, S02.04, S02.05, S02.07, S03.05 | Pin/follow policies, waiting state, server restart, suspend/resume, physical-rig runs (S03) |
+| DSP | Ten-band EQ, presence/ambience/width/dynamic boost/bass effects, master gain, 0.98 sample-peak ceiling, dry bypass, output peak meters | S04.01–S04.06, S04.07 (output only), S07.01–S07.03 (partial) | Tolerance fixtures at 44.1/48 kHz, smoothing measurement, latency vs baseline, level-matched audition |
+| Desktop | GTK 4 window with live controls, enable/bypass/disable/quit | S05.01, S05.03, S05.05–S05.09 | Single-instance focus, follow/pin UI, retry flow, Orca and keyboard audit (S08) |
+| Presets | Named user presets under XDG config, failed-save and retried-write tests | S06.01–S06.03 | Versioned schema, import/export, device binding, migration |
+| Packaging | Desktop launcher installed by `make install` | S06.08 | Arch package recipe and CachyOS qualification run (S06.09–S06.10) |
+| Verification | Private PipeWire/WirePlumber/Broadway session test driving the GUI and measuring the monitor | Supports S02, S04, S05 | Physical hardware, Bluetooth, suspend/resume, other distros |
+
+## Capability audit against FxSound and EasyEffects
+
+The comparison uses each project’s public documentation, release notes and issue tracker as of 20 November 2026. It is a feature-presence survey, not a listening or quality comparison. Re-check each cell against a pinned release before citing it outside this plan. FxSound targets Windows; EasyEffects is the most widely used PipeWire effects host on Linux. [FxSound](https://github.com/fxsound2/fxsound-app) · [EasyEffects](https://github.com/wwmm/easyeffects)
+
+| Capability | FxSound | EasyEffects | SoniX.Pro v1.0 plan | v2.0 proposal |
+|---|---|---|---|---|
+| Keep processing with the window closed | Runs from the tray in the background | Can run as a background service | Quit releases the route; no close-to-background mode | R15 |
+| Restore the previous session at launch | Restores last state and can start with the OS | Restores last state; can start with the session | R01 starts disabled on first launch; later launches unspecified | R16 |
+| Bound total boost; true-peak ceiling | Single output gain; no stated true-peak limit | Limiter/maximizer plugins configurable by the user | Sample-peak limiter; true-peak deferred in PRD gates | R17 |
+| Loudness metering (LUFS) | Not offered | Level meter with loudness readouts | Peak meters in dBFS; LU only inside audition (R07) | R18 |
+| Layered presets (device + content) | One active preset; per-device recall | Per-device preset autoload | One preset bound per device (R08) | R19 |
+| Headphone correction from AutoEQ | Not offered | Imports parametric EQ files, used with AutoEQ output | R14 advanced import of “a documented format” | R20 |
+| Bluetooth codec and profile display | Not offered | Not offered in the main UI | Status shows backend and format only (R10) | R21 |
+| System tray | Primary control surface | Relies on background mode and desktop integration | Tray optional; S05.09 checks Quit without a tray | R22 |
+| Global hotkeys | Configurable shortcuts for on/off and presets | Not a core feature | Not planned | R23 |
+| Shareable measurement evidence | Not offered | Not offered | Evidence stays in qualification records | R24 |
+
+## Proposed requirements R15–R24
+
+**Status: proposed.** None of these is part of the PRD contract. Each row keeps v1.0 safety rules: the route stays owned and recoverable (R04), OS volume stays with the OS (R05), and every essential action stays reachable without a tray (R09).
+
+| ID | Proposed user-visible contract | Proposed acceptance case | Interacts with |
+|---|---|---|---|
+| R15 · Background mode | An opt-in setting keeps the engine active when the window closes. A visible indicator and an explicit Quit remain available. Default stays “closing the window quits”. | With the option on, close the window during playback: audio stays enhanced and a status surface shows Active. Quit from that surface releases the route as R04 requires. With the option off, closing behaves as Quit. | R04, R09, R22 |
+| R16 · State restore on launch | After the first run, an opt-in setting restores enabled state, output policy and active preset on launch, including login autostart. A pinned device that is absent enters Waiting rather than falling back. | Enable, choose a preset, log out and back in: the same route and response return without user action. Remove the pinned device first: launch enters Waiting and plays nothing on another endpoint. | R01, R02, R03, R08 |
+| R17 · Gain limits and true-peak limiter | Cap the combined preamp, EQ and effect boost at a configured maximum and show remaining headroom. Offer an oversampled true-peak ceiling in dBTP alongside the sample-peak limiter. | Stack maximum boosts: the cap holds and the UI reports it. Intersample-peak fixtures stay under the dBTP ceiling measured with ≥4× oversampling. Added latency is recorded separately from S01.04. | R06, S04.05, S07.05 |
+| R18 · Loudness metering | Show momentary, short-term and integrated loudness in LUFS following ITU-R BS.1770, with reset. | Calibrated EBU R128 test signals read within ±0.1 LU. Metering runs outside the audio callback and stays within the S08.06 idle budget when hidden. | R06, R07, S08.04 |
+| R19 · Layered presets | A preset can stack a device layer (correction), a listening layer (taste) and live tweaks. The UI shows each layer and the resolved result. Portable export carries listening layers only. | Switch devices: the device layer changes and the listening layer stays. Export/import on a second install reproduces the listening response. A layer edit changes only that layer. | R08, R14 |
+| R20 · AutoEQ import | Import a user-supplied AutoEQ parametric profile, preview the curve and required preamp, then apply it as a device layer. Bundling AutoEQ data waits for a licence review. | Import a known profile and compare rendered response per channel at 44.1/48 kHz. Unsupported filter lines are reported with their line numbers. Cancel restores the previous layer. | R14, R19, S12.02 |
+| R21 · Bluetooth codec display | For a Bluetooth output, show the active profile and codec read from PipeWire device properties. Warn when the output drops to a headset (call) profile. Display only; no codec switching. | Connect an A2DP headset: codec and profile match `pw-dump`. Start a call that switches to a headset profile: the warning appears and clears afterward. | R10 |
+| R22 · Tray | An optional StatusNotifierItem offers enable/disable, bypass, preset choice, open window and Quit. Its absence hides no function. | On a desktop with a tray host, every tray action matches the window action and engine state. On one without a host, the app starts normally and logs nothing alarming. | R09, R15, S05.09 |
+| R23 · Hotkeys | Opt-in global shortcuts for enable, bypass and next preset through the desktop GlobalShortcuts portal. No input monitoring outside the portal. | Bind each action on a Wayland session with portal support and verify the engine state change. Without portal support the setting explains why it is unavailable. | R09 |
+| R24 · Measurement cards | Export a card (image plus machine-readable data) for a preset and output: rendered frequency response, added latency, peak and loudness readings, build revision and test date. Exclude device serials, paths and app titles. | Generate a card from the deterministic fixture: values match the qualification run. Inspect the data file: excluded fields are absent. | R10, S08.05 |
+
+**Decisions needed before scheduling.** Which proposals enter Linux v1 versus a later release; whether R15/R16 change the R01 first-launch rule or only later launches; whether R17’s true-peak limiter replaces or follows the sample-peak limiter; the AutoEQ licence position for R20; and whether R23 targets only portal-capable sessions.
 
 ## Schedule and dependencies
 
@@ -17,6 +74,7 @@ Planning assumption: one primary engineer with access to an audio test rig and s
 | C · Daily-use features | S07–S08 | 13–16 | Reproducible DSP and GUI | Original effects, level-matched audition, Orca workflow and diagnostics meet their gates. |
 | D · Linux v1 qualification | S09–S10 | 17–20 | Alpha and daily-use gates | Publish a tested support matrix for CachyOS, Ubuntu, Kali, Parrot OS and Qubes AppVM. Each entry needs its own result. |
 | E · Advanced preview | S11–S12 | 21–24 | Qualified core release | Per-app profiles and headphone correction pass isolation and response tests. |
+| F · Everyday convenience *(proposed)* | S13–S16 | Unscheduled | Owner approval of R15–R24 and their PRD entries | Not scheduled. Estimate after approval; rows may move into Phases B–E instead. |
 
 ## Commit, attribution and integration policy
 
@@ -242,6 +300,61 @@ Project-Website: https://www.ttox.tech
 | S12.05 | `test(profiles): qualify headphone correction response` | Compare against a known profile at both supported rates and record channel-specific error. |
 
 **Gate** — Ship only documented import formats with passing fixtures. Evaluate IR convolution, mic effects and physical multichannel as separate product proposals after this review.
+
+## Phase F · Everyday convenience (proposed)
+
+**Status: proposed.** These rows illustrate how R15–R24 would split into atomic commits. They are not scheduled and do not count toward any release gate until the owner approves the requirement and it is added to the PRD.
+
+### S13 · Stay running and come back the same way *(proposed)*
+
+**Depends on** S03, S05, S06. **Requirements** — R15, R16, R22.
+
+| ID | One commit | Verification |
+|---|---|---|
+| S13.01 | `feat(gui): keep the engine active after closing the window` | Opt-in close keeps enhanced playback. Default close still releases the route. |
+| S13.02 | `feat(session): restore the last route and preset on launch` | Logout/login restores state. An absent pinned device enters Waiting. |
+| S13.03 | `feat(desktop): start the studio with the user session` | Autostart entry launches as a normal user and honours the restore setting. |
+| S13.04 | `feat(tray): mirror essential actions in a status notifier` | Each tray action matches window state. No tray host leaves the app fully usable. |
+
+**Gate** — Ten logout/login and close/reopen cycles produce no orphan route, duplicate engine or wrong-speaker output.
+
+### S14 · Protect headroom and show loudness *(proposed)*
+
+**Depends on** S04, S07. **Requirements** — R17, R18.
+
+| ID | One commit | Verification |
+|---|---|---|
+| S14.01 | `feat(dsp): cap combined boost at a configured maximum` | Stacked maximum boosts stay at the cap. UI reports remaining headroom. |
+| S14.02 | `feat(dsp): add an oversampled true-peak limiter` | Intersample-peak fixtures stay under the dBTP ceiling. Added latency recorded. |
+| S14.03 | `feat(meters): measure loudness in LUFS` | EBU R128 conformance signals read within ±0.1 LU. |
+| S14.04 | `feat(gui): display loudness and limiter headroom` | Meter values match engine telemetry. Hidden window stops redraw work. |
+
+**Gate** — Continuity stress run (S08.07) repeats with the true-peak limiter on and meets the same thresholds.
+
+### S15 · Layered presets and AutoEQ *(proposed)*
+
+**Depends on** S06, S12. **Requirements** — R19, R20.
+
+| ID | One commit | Verification |
+|---|---|---|
+| S15.01 | `feat(presets): store device and listening layers separately` | Device switch changes only the device layer. Schema migration preserves v1 presets. |
+| S15.02 | `feat(presets): export listening layers without device data` | Exported file contains no device identity. Round trip reproduces response. |
+| S15.03 | `feat(profiles): import AutoEQ parametric profiles` | Known profile renders within tolerance per channel. Bad lines are reported. |
+| S15.04 | `feat(gui): preview and apply a correction layer` | Preview shows curve and preamp. Cancel restores the previous layer. |
+
+**Gate** — Cross-distro portability test (S09.05) passes with a layered preset.
+
+### S16 · Status, shortcuts and evidence *(proposed)*
+
+**Depends on** S05, S08. **Requirements** — R21, R23, R24.
+
+| ID | One commit | Verification |
+|---|---|---|
+| S16.01 | `feat(status): show the Bluetooth profile and codec` | Displayed values match `pw-dump`. Headset-profile fallback raises and clears a warning. |
+| S16.02 | `feat(shortcuts): bind global actions through the desktop portal` | Each bound action changes engine state on a portal-capable session. |
+| S16.03 | `feat(diagnostics): export a measurement card` | Card values match the fixture run. Excluded fields are absent. |
+
+**Gate** — Orca and keyboard audit (S08.01–S08.02) repeats over every new control.
 
 ## Delivery evidence
 

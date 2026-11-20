@@ -64,6 +64,17 @@ class Studio(Gtk.ApplicationWindow):
         self.button(row, "Save as…", self.save_dialog)
         self.dirty = Gtk.Label(xalign=0)
         root.append(self.dirty)
+        # Breeze's 6 px scrollbar thumb, 10 px border and −18 px margins
+        # sum to a negative cross-axis request. Keep the long axis themed.
+        self.add_css_class("sonix-studio")
+        self.scroll_style = Gtk.CssProvider()
+        self.scroll_style.load_from_data(
+            b".sonix-studio scrollbar.vertical slider { min-width: 8px; }"
+            b".sonix-studio scrollbar.horizontal slider { min-height: 8px; }"
+        )
+        Gtk.StyleContext.add_provider_for_display(
+            self.get_display(), self.scroll_style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
         pages = Gtk.Notebook()
         root.append(pages)
         for label, entries in [
@@ -277,6 +288,7 @@ class Studio(Gtk.ApplicationWindow):
                 except Exception as error:
                     print(f"Playback cleanup: {error}", file=sys.stderr)
                 self.pool.shutdown(wait=False)
+                Gtk.StyleContext.remove_provider_for_display(self.get_display(), self.scroll_style)
                 self.destroy()
                 return False
             self.pool.submit(self.session.close).add_done_callback(lambda f: GLib.idle_add(finished, f))

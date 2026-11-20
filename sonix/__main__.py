@@ -1,5 +1,6 @@
 """SoniX.Pro command line interface."""
 import argparse
+import json
 import math
 import platform
 from pathlib import Path
@@ -21,6 +22,8 @@ def main():
     parser = argparse.ArgumentParser(prog="sonix", description="SoniX.Pro audio enhancer")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("studio", help="Open the native Linux desktop studio")
+    probe = commands.add_parser("probe", help="Report the audio session and studio support")
+    probe.add_argument("--json", action="store_true", help="Print the report as JSON")
     render = commands.add_parser("render", help="Apply effects and export a 24-bit WAV")
     render.add_argument("source", type=Path)
     render.add_argument("destination", type=Path)
@@ -39,6 +42,11 @@ def main():
         except (ImportError, ValueError) as error:
             parser.error(f"GTK 4 and PyGObject are required: {error}")
         return run()
+    if args.command == "probe":
+        from .probe import probe as inspect, render
+        report = inspect()
+        print(json.dumps(report, indent=2) if args.json else render(report))
+        return 0 if report["supported"] else 1
     ffmpeg = shutil.which("ffmpeg")
     if ffmpeg is None:
         parser.error("FFmpeg must be installed and available on PATH.")

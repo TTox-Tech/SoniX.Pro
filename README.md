@@ -16,6 +16,8 @@ Build dependencies are GNU Make, a C/C++17 toolchain, pkg-config, PipeWire devel
 sudo pacman -S --needed base-devel pipewire pipewire-audio pipewire-pulse wireplumber lv2 gtk4 python-gobject libpulse
 ```
 
+Run `python3 -m sonix probe` to check the session first. It reports whether PipeWire, standalone PulseAudio or no server answers, the server version and default format, whether PipeWire's filter-chain can load LV2 plugins, and any missing command-line tools. It exits 0 only when the studio can run. Add `--json` for a machine-readable report. The report leaves out user, host and socket details. For example, Ubuntu 24.04 ships PipeWire 1.0.5 without LV2 filter support, so the probe reports the studio as unsupported there.
+
 Select your speakers or headphones and click **Enable playback**. SoniX.Pro registers a stereo sink and makes it the session default after both playback channels are connected. Default-following players can move while running. If a player pins its own output, select SoniX.Pro in that player's audio settings. **Dry bypass** keeps the route active and passes the original samples. **Disable playback** and **Quit** release the route and restore the previous default if SoniX.Pro still owns it.
 
 The Effects tab controls presence EQ, a short stereo ambience delay, stereo width, dynamic boost, bass EQ and digital master gain. The Equalizer tab provides ten bands. The stereo meters read the processor’s actual output peaks in dBFS. The enhanced path has a sample-peak ceiling of 0.98. The controls use original processing. Named user presets are stored in `$XDG_CONFIG_HOME/sonix-pro/presets` (normally `~/.config/sonix-pro/presets`).

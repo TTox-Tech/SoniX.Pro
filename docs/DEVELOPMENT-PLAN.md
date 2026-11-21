@@ -1,6 +1,6 @@
 # SoniX.Pro | Phase and sprint delivery plan
 
-**Planning draft v2.1 · 21 November 2026** · supersedes v2.0 of 20 November 2026
+**Planning draft v2.2 · 21 November 2026** · supersedes v2.1 of the same date
 
 **Delivery owner** — TTox.Tech · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)
 
@@ -13,6 +13,10 @@ v2.0 keeps the v1.0 sprint register (S01–S12) and its requirement mapping unch
 1. **Implementation status.** The `feature/linux-studio` branch delivered an early desktop studio ahead of the planned order. The status table below records which rows that work touches. A row stays open until its own verification evidence is attached.
 2. **A capability audit against FxSound and EasyEffects.** The audit asks which everyday conveniences listeners expect from a playback enhancer and which of them the v1.0 plan leaves out.
 3. **Proposed requirements R15–R24 and a proposed Phase F (S13–S16).** These are **proposals only**. They are not part of the [PRD](PRD.md) contract, carry no release commitment and need owner approval before any row is scheduled. Approving one means first adding it to the PRD with its acceptance case, then moving its sprint rows into an existing or new phase.
+
+## What v2.2 changes
+
+v2.2 adopts the final [studio design](design/STUDIO-CONSOLE.md). The window has two scenes. **Sound** holds the EQ, character knobs and output meters. **Routing** holds outputs, per-app rules, headphone correction and app behaviour. Actions use a minimal line-icon set with beginner tooltips, and text stays only where it is needed. S05.11 and S05.14 are restated, and S05.15–S05.16 are added. Controls for proposed requirements R15–R24 stay hidden until each requirement is approved. The engine contract is unchanged.
 
 ## What v2.1 changes
 
@@ -189,12 +193,14 @@ Project-Website: https://www.ttox.tech
 | S05.08 | `feat(gui): audition dry bypass` | Processed/Dry switch in the transport bar preserves the route and clearly identifies dry playback in the status line. |
 | S05.09 | `feat(gui): release the session on explicit quit` | Player continues after the app quits with or without a tray. |
 | S05.10 | `feat(gui): retry a failed audio connection` | Recover an interrupted backend from the window without restarting the player. |
-| S05.11 | `feat(gui): replace effect and equalizer tabs with one console view` | Transport bar, Equalizer, Character and Output zones visible together with no tabs at 1280 × 720. Below 1100 px the Character zone moves under the Equalizer and nothing is clipped. |
+| S05.11 | `feat(gui): build the Sound scene without tabs` | Equalizer, Character and Output modules are visible together at 1280 × 760. Faders sit under their curve nodes. Below 1100 px the Output module moves under Character and nothing is clipped. |
 | S05.12 | `feat(gui): draw the live equalizer response curve` | Curve uses the engine's peaking formula and Q. It matches the S04 fixture response at 44.1 and 48 kHz within ±0.25 dB and redraws during a fader drag. |
 | S05.13 | `feat(gui): set character amounts with rotary knobs` | Clarity, Ambience, Width, Dynamics and Bass as 0–10 knobs with vertical drag, fine Shift drag, scroll, typed value and double-click reset. Values round-trip through a saved preset. |
-| S05.14 | `style(gui): apply the studio console theme` | One window-scoped CSS provider. The console renders the same under Breeze and Adwaita, follows the light/dark preference, and uses the accent only for lit state. |
+| S05.14 | `style(gui): apply the studio theme` | One window-scoped CSS provider with dark, light and high-contrast blocks. Ice accent only for live state, amber for caution, red for clip. Renders the same under Breeze and Adwaita. |
+| S05.15 | `feat(gui): add the Routing scene and scene switch` | Ctrl+1/Ctrl+2 and the segmented switch move between Sound and Routing without changing engine state. Routing shows the controls of delivered rows only (S05.04, S05.10). Later rows add their modules (S11, S12, approved R15–R24). |
+| S05.16 | `feat(gui): add the icon set and tooltips` | Symbolic SVG icons recolour with the theme. Every icon button has a tooltip and an accessible name equal to the tooltip title. **?** opens the shortcut sheet. |
 
-**Gate** — A listener completes launch→select→enable→EQ→bypass→quit on a real desktop while a video plays, using only the console view, with no tabs. The design review compares the build against [Studio console design](design/STUDIO-CONSOLE.md).
+**Gate** — A listener completes launch→select→enable→EQ→bypass→quit on a real desktop while a video plays, using only the Sound scene, with no tabs. A first-time listener finds Bypass, Fair compare and the output device from icons and tooltips alone. The design review compares the build against the [studio design](design/STUDIO-CONSOLE.md).
 
 ### S06 · Preserve presets and package the alpha
 

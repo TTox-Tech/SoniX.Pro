@@ -11,7 +11,7 @@ This guide is for every contributor and coding agent, whatever tool you use. TTo
 
 ## Rules
 
-- Build bottom to top. Do not start a sprint until the previous gate passes in STATE.md. Requirements marked *proposed* (R15–R44, Phases F and G) are not to be built until the owner approves them.
+- Build bottom to top in the approved build order recorded in STATE.md. Do not start a sprint until the previous one passes its gate there. Do not build any requirement still marked *proposed*, or the build rows of an investigation (R37, R39), until the owner approves it.
 - Branch from current `main` with a neutral topic name, open a **draft PR**, and never push to `main`.
 - Commit as `TTox.Tech <contact@ttox.tech>`, with the message format and trailers in STATE.md *Conventions*. Use one plan row per commit.
 - Never name an AI tool, assistant or vendor in commits, PRs, branch names, files or code. Add no co-author lines, session links or generated-by footers.

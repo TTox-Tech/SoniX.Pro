@@ -60,6 +60,8 @@ class LinuxCommandLineTest(unittest.TestCase):
             self.assertEqual(run("render", str(source), str(destination), "--gain", "-6")[0], 0)
             blob = destination.read_bytes()
             self.assertEqual(blob[:4] + blob[8:12], b"RIFFWAVE")
-            # An existing destination is never overwritten.
-            run("render", str(source), str(destination))
+            # An existing destination is never overwritten, and the refusal names the file.
+            code, text = run("render", str(source), str(destination))
+            self.assertNotEqual(code, 0)
+            self.assertIn("already exists", text)
             self.assertEqual(destination.read_bytes(), blob)

@@ -1,105 +1,108 @@
-# SoniX.Pro | Studio console design
+# SoniX.Pro | Studio design
 
-**Design draft v1.0 · 21 November 2026** · TTox.Tech · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)
+**Design v2.0 · 21 November 2026** · supersedes v1.0 of the same date · TTox.Tech · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)
 
-This document specifies the desktop window that replaces the current tabbed layout. It is a GUI-layer design. The engine contract stays unchanged: the window reads and writes the same preset keys (`Master`, `Clarity`, `Ambience`, `Width`, `Dynamics`, `Bass`, `EQ0`–`EQ9`) inside the same `LIMITS`, reads output peaks through `sonix_read_peak`, and shows limiter gain reduction only once S07.05 exposes it. The sprint rows that deliver it are in the [development plan](../DEVELOPMENT-PLAN.md) under S05, S07.05 and S08.
+This is the final design for the SoniX.Pro desktop window. It places every planned feature on two scenes, **Sound** and **Routing**. Sound is for shaping what you hear. Routing is for choosing where audio goes and how the app behaves. The design covers the committed rows (S05–S12) and the proposed R15–R24. A proposed feature ships only after the owner approves its requirement, and until then its control stays hidden.
 
-![Studio console mock-up](studio-console.png)
+The engine contract is unchanged. The window reads and writes the existing preset keys (`Master`, `Clarity`, `Ambience`, `Width`, `Dynamics`, `Bass`, `EQ0`–`EQ9`) inside `LIMITS`, and it reads peaks through `sonix_read_peak`. Every other readout waits for the engine row that provides it, and those rows are listed per control below.
 
-The mock-up is rendered from [studio-console.html](studio-console.html). Its response curve uses the same peaking filter as `native/processor.cpp` (RBJ peaking, Q 1.35), so the drawn curve is the curve the engine applies. Values shown are the owner's current preset.
-
-## Why the current window is replaced
-
-| Problem in the current window | Design answer |
+| Sound scene | Routing scene |
 |---|---|
-| Effects and Equalizer sit on separate tabs, so the listener cannot see the whole sound at once and the EQ hides the effects | One console view. Every control and the meters are visible together, with no tabs. |
-| Horizontal sliders for EQ bands do not read as frequencies left to right with gain up and down | Vertical faders ordered low to high frequency, with a live response curve above them. |
-| Effects use the same long slider as gain, so 0–10 amounts look like dB values | Amounts become rotary knobs with a 0–10 scale. Only dB controls are faders. |
-| Peak meters are a small strip below the fold | A full-height stereo output meter beside the master fader, with peak hold, clip latch and gain reduction. |
-| The header is a stack of generic form rows (Output, buttons, Preset, "Edited preset") | One transport bar: power, Processed/Dry, preset with a modified dot, Save, output, menu. Quit moves into the menu. |
+| ![Sound scene](studio-sound.png) | ![Routing scene](studio-routing.png) |
 
-## Layout
+Both images are rendered from [studio.html](studio.html) (`#sound` and `#routing`). The EQ curve uses the engine's own peaking filter (RBJ, Q 1.35), so the drawn curve is the applied curve. Each image shows one tooltip in its hover state.
 
-The window reads left to right in signal order, the way a channel strip does.
+## Principles
 
-| Zone | Contents | Notes |
+1. **Icons first, words where they matter.** Every action control is an icon with a tooltip. Text stays only where a beginner would otherwise guess: section names, knob names, device and app names, and toggle descriptions.
+2. **One accent for "live".** Ice blue (`#62D6EE`) marks only what is active or processing. Amber means caution (gain reduction, call-quality warning) and red means clip.
+3. **Machined, not decorated.** A graphite chassis with soft 14 px corners, recessed modules, knurled knobs and slim fader caps. There are no screws, wood, glass, glow halos or gradients beyond a light bevel.
+4. **Precise numbers.** All values use tabular monospaced figures with one decimal and a signed dB value.
+5. **Calm by default.** Meters animate only while audio plays and the window is visible. Tooltips appear after 600 ms and never cover the control they describe.
+
+## Window frame (both scenes)
+
+| Element | Control | Tooltip text | Rows |
+|---|---|---|---|
+| Wordmark | SONIXPRO, light/bold weight split | — | — |
+| Scene switch | Segmented: sliders icon + "Sound", routing icon + "Routing". Ctrl+1 and Ctrl+2 switch scenes, with a 150 ms cross-fade (none under reduced motion). | "Shape the sound" / "Choose outputs, apps and behaviour" | S05.15 |
+| Preset | ‹ › step through presets. The display shows the name, an ice dot when edited, and a layers chip for an active device layer (for example "HD 600"). ▾ opens the list with Save as, Rename, Import, Export. | "Previous preset" / "Next preset" / "Correction layer for this device" | S06, R19 |
+| A / B | Two compare slots for the current settings | "Compare two versions of your settings" | S07.04 |
+| Bypass | Waveform-with-slash icon | "Hear the original sound" + **B** | S05.08 |
+| Fair compare | Balance icon, lit when on | "Processed and bypassed sound play at the same loudness, so louder never fools your ears." + **M** | S07.04 |
+| Save | Disk icon | "Save preset" + **Ctrl+S** | S06 |
+| Power | Round key, ice ring when active | "Turn SoniX.Pro on or off" + **Ctrl+E** | S05.03 |
+| Menu | ⋮ | Preferences, Shortcuts (?), About, Quit | S05.09 |
+| Status line | Dot + ACTIVE / WAITING / BYPASSED / OFFLINE, output name, codec for Bluetooth, rate · format · added latency, and the output policy | — | S05.02, R10, R21 |
+
+## Sound scene
+
+**Equalizer.** This is the module heading with a waveform icon. On the right sit a channel switch (linked L R, or L or R alone, R14), Flat and Undo. The display shows a log 20 Hz–22 kHz by ±12 dB response curve with numbered nodes. The ten faders (31 Hz–16 kHz) sit directly under their nodes, because the bands are an octave apart and so fall evenly on the log axis. Each fader has a signed readout above it and its frequency below. Dragging a node vertically moves its fader. A faint live spectrum can be turned on in Preferences, and it is off by default.
+
+**Character.** Five knurled knobs are labelled by name only: Clarity, Ambience, Width, Dynamics and Bass, each with a 0–10 readout. Each knob has a beginner tooltip, such as "Adds punch and lifts quiet detail. Double-click to reset."
+
+**Output.**
+
+| Control | Behaviour | Rows |
 |---|---|---|
-| Transport bar (top, 52 px) | Wordmark · **ON** power toggle with lit LED · **PROCESSED / DRY** segmented switch · Preset selector with modified dot · Save · Output selector · menu (Save as, Rename, Delete, Follow/Pin output, Retry connection, Preferences, Quit) | Power maps to S05.03, Processed/Dry to S05.08, Output to S05.04, Quit to S05.09. |
-| Equalizer (left, about 55%) | Response curve (log 20 Hz–20 kHz, ±12 dB) · ten vertical faders 31 Hz–16 kHz, ±12 dB · Flat and Undo | Each fader has a numeric readout above and its frequency below. |
-| Character (centre) | Five rotary knobs: Clarity, Ambience, Width, Dynamics, Bass, 0–10 | Labels use the engine names. "Surround sound", "Dynamic boost" and "Bass boost" are retired as on-screen labels. |
-| Output (right) | Master fader (−20 to +12 dB) · stereo peak meter (−60 to 0 dBFS) · gain-reduction meter · numeric L, R and GR readouts · ceiling badge (−0.2 dBFS, the 0.98 sample-peak ceiling) | GR meter appears when S07.05 lands. Until then the slot shows "—". |
-| Status line (bottom, 28 px) | Route state with a coloured dot and a word (Active, Waiting, Bypassed, Disconnected) · backend · format · added latency · output policy | Text matches engine state (S05.02). |
+| Master knob | −20 to +12 dB with a lit arc from 0 dB | S05.06 |
+| Headroom bar | Remaining headroom before the gain cap | R17 |
+| L / R meters | −60 to 0 dBFS, 1.5 s peak hold, 20 dB/s release, amber above −6 dBFS, red clip latch | S05.07 |
+| GR meter | Grows downward in amber | S07.05 |
+| Readouts | Peak L/R, GR, true peak, LUFS M/S/I, with a reset icon | S05.07, R17, R18 |
+| Ceiling | dBFS or dBTP switch and value | S04, R17 |
 
-Minimum window size is 960 × 600 logical pixels. Below 1100 px width the Character block moves under the Equalizer and the knobs sit in one row. At 200% scaling on a 1366 × 768 screen the console scrolls vertically as a whole, and no control is clipped or hidden (S08.03).
+## Routing scene
 
-## Controls
+| Module | Contents | Rows |
+|---|---|---|
+| Output device | One row per output: radio button, device-type icon (headphones, monitor, speaker, USB), name, and format or codec. Follow and Pin icon buttons sit in the header. A pin marks the pinned row. An amber notice explains when a call drops Bluetooth to a headset profile. A footer explains what happens on disconnect, with a retry icon. | S05.04, S05.10, S03, R21 |
+| Apps | One row per playing app: icon from the desktop file, name, what it is doing, a mini level meter, and a rule menu (Global preset, a named preset, or Bypass). A + icon adds a rule for an app that is not playing. Calls are marked "capture untouched". | S11, R13 |
+| Headphone correction | Left and right response preview, a profile menu, the headroom needed, and a note when channels differ. The footer has Import, Preview (eye), Cancel (×) and Apply. Apply is the only text button, because it is the commitment. | S12, R14, R19, R20 |
+| App behaviour | Four toggles, each with an icon, a title and a one-line explanation: Keep running when closed (R15), Restore on login (R16), Show in system tray (R22), Global shortcuts (R23). Next to them sit the evidence exports: Support report (S08.05) and Sound card image (R24). | R15, R16, R22, R23, S08.05, R24 |
 
-**Faders (EQ bands and Master).** A slot with a rectangular cap and a centre line, scale ticks at +12, +6, 0, −6, −12 dB, and a longer tick at 0. The readout above the fader shows signed values with one decimal, using tabular figures. Neutral values are shown dimmed.
+## Icon set
 
-**Knobs (Character).** A 270° travel with eleven ticks and a lit arc from zero to the current value. Vertical drag adjusts the knob, matching common audio tools. Circular dragging is not used.
+There are 36 line icons on a 24 px grid, with a 1.6 px stroke and round caps and joins, drawn at 13–16 px. Each icon is a single path with no fill, so it takes `currentColor` from the theme. They ship as symbolic SVGs under `data/icons/` and load through a `Gtk.IconTheme` search path, so they recolour with the theme and high-contrast mode.
 
-**Shared interaction rules for every fader and knob**
+`power` `bypass` `match` `save` `undo` `flat` `chevron-left` `chevron-right` `menu` `layers` `link` `headphones` `monitor` `speaker` `usb` `follow` `pin` `refresh` `plus` `import` `eye` `close` `check` `window` `restore` `tray` `keyboard` `report` `card` `sliders` `route` `apps` `wave` `dial` `warning` `info`
 
-| Action | Result |
-|---|---|
-| Drag | Coarse adjustment. A full fader travel covers the full range. |
-| Shift + drag, or Shift + scroll | Fine adjustment at one tenth of the speed. |
-| Scroll | 0.5 dB per notch on faders, 0.5 per notch on knobs. |
-| Double-click, or Ctrl + click | Reset to neutral (0 dB or 0). |
-| Click the readout | Type an exact value. Enter applies and Escape cancels. Out-of-range input is clamped and the clamp is announced. |
-| Arrow Up / Down | 0.5 step. With Shift, a 0.1 step. |
-| Page Up / Page Down | 3 dB on faders, 2 on knobs. |
-| Home | Reset to neutral. |
-| Arrow Left / Right on an EQ fader | Move focus to the neighbouring band. |
+Rules:
+- An icon never appears without a tooltip or a visible label.
+- A toggle's lit state is shown by an underline bar as well as colour.
+- No emoji, sparkle or AI motifs, and no mixed icon styles.
 
-Every change goes through the existing smoothing path (S04.04). The UI sends values at most once per frame while dragging, and the final value on release.
+## Tooltips
 
-**Flat** sets all ten bands to 0. **Undo** reverts the last gesture, keeping up to 50 steps for the session. The modified dot on the preset name clears when the values equal the stored preset again.
+- They appear after 600 ms of hover or keyboard focus, and Escape hides them.
+- Light surface (`#E9ECEF`) with dark text, 7 px radius and an arrow pointing at the control.
+- A bold title of two or three words, one plain sentence, and the shortcut in a key cap when one exists.
+- Written for a first-time listener, with no jargon. "True peak" and "LUFS" tooltips explain the term in one sentence.
+- Pressing **?** opens a shortcut sheet listing every key.
 
-## Meters
+## Layout and scaling
 
-| Meter | Specification |
-|---|---|
-| Output peak, L and R | Range −60 to 0 dBFS. Segment colours: green below −18, amber −18 to −6, red above −6 dBFS. Release 20 dB/s. Peak-hold line for 1.5 s. The numeric readout shows the held peak with one decimal. |
-| Clip latch | Lights when a channel reaches the 0.98 ceiling. It stays lit until clicked, and its label reads "CLIP" so colour is never the only signal. |
-| Gain reduction (S07.05) | Grows downward from 0 dB on the same scale, in amber. The readout matches the engine telemetry. |
-| Loudness (R18, proposed) | Space is reserved under the readouts for M, S and I LUFS. It is not drawn until R18 is approved. |
-
-Redraw runs at the display frame rate when the window is visible and the output is active. It stops when the window is hidden or minimised. With the reduced-motion preference set, meters update the numeric readouts at 4 Hz and skip bar animation (S08.04). Meter reads stay outside the audio callback.
-
-## Visual language
-
-The goal is the look of a hardware-modelled studio tool, not a web dashboard.
-
-| Element | Rule |
-|---|---|
-| Surfaces | Graphite panels (`#121315` background, `#1A1C1F` panel, `#0D0E10` wells) separated by 1 px hairlines. No cards, no drop-shadow stacks, no glass, no gradients except the small bevel on fader caps. |
-| Accent | One accent, amber `#E3A23B`, used only for lit state: power LED, active knob arcs, response curve, focus ring, modified dot, GR. |
-| Meter colours | Green `#5FBF6A`, yellow `#D9C24A`, red `#E0523F`, reserved for level only. |
-| Type | The system UI font for labels. A monospaced or tabular font for every number, so readouts do not jitter. Section headings use small caps with wide tracking (EQUALIZER, CHARACTER, OUTPUT). |
-| Corners | 2–3 px radius at most. No pill shapes. |
-| Iconography | Text labels on controls. The only icon is the menu. No emoji, no decorative glyphs, no "sparkle" motifs. |
-| Light theme | A light variant follows the desktop's colour-scheme preference with the same structure: warm grey panels, darker amber, and the same meter colours. |
-| High contrast | When the desktop requests high contrast, hairlines become 2 px, dimmed text becomes full contrast and the accent darkens to meet 4.5:1. |
-
-All colours come from one GTK CSS provider scoped to the window, so the desktop theme (Breeze, Adwaita) cannot restyle the console. The existing scrollbar fix stays in the same provider.
+- Default size is 1280 × 760, and the minimum is 960 × 600.
+- Below 1100 px width, Sound moves the Output module under Character and Routing stacks its modules in one column. Each scene then scrolls as a whole.
+- At 200% scaling on a 1366 × 768 screen nothing is clipped (S08.03).
+- A light theme follows the desktop preference. It keeps the structure and darkens the accent to `#1C8DA6` for contrast.
 
 ## Accessibility
 
 | Area | Requirement |
 |---|---|
-| Roles | Faders and knobs are `GtkAccessibleRange` widgets with role slider. Meters use role meter. The power and Processed/Dry controls are toggle buttons. |
-| Names and values | Names such as "Equalizer 31 hertz", "Master gain" and "Clarity". Value text such as "plus 4.0 decibels" or "6.5 of 10". Units are spoken, not abbreviated (S08.01). |
-| Meters | Meters are not announced continuously. A keyboard shortcut (Ctrl+L) speaks the current L/R peak and GR. Clip is announced once when it latches. |
-| Keyboard | Tab order follows the layout: transport bar, EQ bands left to right, knobs, Master, meters. Every function is reachable without a pointer, and no focus trap exists (S08.02). Ctrl+B toggles Processed/Dry, Ctrl+S saves, Ctrl+Z undoes. |
-| Focus | A visible 2 px amber ring with a 2 px offset on every focusable control. |
-| Colour | No state relies on colour alone. Every lit state also has a word or a shape. |
-| Targets | Fader caps are 34 × 44 px and knobs are 92 px, both above the 24 px minimum. |
+| Names | Every icon button has an accessible name equal to its tooltip title, for example "Fair compare, on". |
+| Ranges | Faders and knobs are `GtkAccessibleRange` sliders. Their value text uses spoken units, for example "plus 4.0 decibels" or "Dynamics 7.9 of 10". |
+| Keyboard | Tab order follows the reading order of each scene. Faders and knobs use arrows (0.5, or 0.1 with Shift), Page Up and Page Down, and Home to reset. Ctrl+1 and Ctrl+2 switch scenes. Ctrl+L speaks the meters. |
+| Focus | A 2 px ice focus ring with an offset, visible on every control. |
+| Colour | Every state carries a shape or word as well as colour: underline bar, pin glyph, CLIP label, warning icon. |
+| Contrast | Text and icons meet 4.5:1, raised to 7:1 under high contrast (S08.08). |
+| Motion | Reduced motion removes the scene cross-fade and drops meters to 4 Hz numeric updates (S08.04). |
 
 ## Implementation notes
 
-- GTK 4 in `sonix/studio.py`. Faders and knobs are custom widgets drawn with `Gtk.Snapshot` that subclass `Gtk.Widget` and implement `Gtk.AccessibleRange`. The response curve and meters are `Gtk.DrawingArea` widgets.
-- The response curve is computed in the GUI from preset values using the same peaking formula and Q as the engine. It is checked against the S04 deterministic fixture at 44.1 and 48 kHz within ±0.25 dB.
-- The window uses `Gtk.HeaderBar` only if the desktop uses client-side decorations. Otherwise the transport bar is a normal top row under the system title bar.
-- No engine change is needed for this design. The GR meter waits for S07.05 telemetry, and the loudness slot waits for R18 approval.
-- Each sprint row in the plan lands as one commit with its own verification, so the tabbed window keeps working until the console row that replaces it is merged.
+- GTK 4 in `sonix/studio.py`. A `Gtk.Stack` holds the two scenes, and a `Gtk.StackSwitcher` is styled as the segmented control.
+- Faders, knobs, meters and the curve are custom widgets drawn with `Gtk.Snapshot`. The curve is checked against the S04 fixture within ±0.25 dB.
+- One window-scoped CSS provider holds all colours as named variables, with separate dark, light and high-contrast blocks.
+- Tooltips use `Gtk.Widget.set_tooltip_markup`, styled by the same provider.
+- Each control lands with its own sprint row. A control whose engine row or requirement is not yet delivered stays hidden, never greyed out.

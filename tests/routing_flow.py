@@ -297,6 +297,13 @@ def pinned():
         assert peaks("speakers") == (0.0, 0.0) and peaks("usb_headphones_2") == (0.0, 0.0)
         assert default() == session.name and streams() == [session.name]
         check("S03.02 a pinned output that disappears pauses the route; nothing reaches the speakers")
+        usb = sink("usb_headphones", "Headphones")
+        until(lambda: session.reconcile() == "active")
+        assert links_from(session.name + "_out") == [("FL", "usb_headphones", "FL"),
+                                                       ("FR", "usb_headphones", "FR")]
+        assert near(peaks("usb_headphones"), Player.PEAKS)
+        assert peaks("usb_headphones_2") == (0.0, 0.0)
+        check("S03.03 the returning pinned output resumes; its same-name neighbour stays unselected")
     finally:
         session.close()
         player.stop()

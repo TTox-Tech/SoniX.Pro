@@ -171,6 +171,9 @@ class Session:
                 self.start(chosen)
                 return "moved"
         node, linked = self.graph_state()
+        if node == self.node and not linked:
+            self.link()  # a returning pinned output, or a stray link to remove
+            node, linked = self.graph_state()
         return "active" if node == self.node and linked else "waiting"
 
     def update(self, values, dry=False):

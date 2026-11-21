@@ -1,6 +1,8 @@
 """Check the owned route against a private audio server. Run through tests/routing-session.sh."""
 import json
+import math
 import os
+import signal
 import struct
 import subprocess
 import sys
@@ -55,6 +57,63 @@ def graph():
     return json.loads(command("pw-dump"))
 
 
+class Player:
+    """Feed a steady stereo tone (left 0.16 at 1 kHz, right 0.05 at 400 Hz) to a sink."""
+    PEAKS = (0.16, 0.05)
+
+    def __init__(self, device=None):
+        block = struct.pack("<960f", *(x for n in range(480) for x in (
+            0.16 * math.sin(2 * math.pi * 1000 * n / RATE), 0.05 * math.sin(2 * math.pi * 400 * n / RATE))))
+        target = [f"--device={device}"] if device else []
+        self.process = subprocess.Popen(["pacat", "--playback", *RAW, *target],
+                                        stdin=subprocess.PIPE, bufsize=0)
+        def feed():
+            try:
+                while self.process.poll() is None:
+                    self.process.stdin.write(block)
+            except (BrokenPipeError, ValueError, OSError):
+                pass
+        self.writer = threading.Thread(target=feed, daemon=True)
+        self.writer.start()
+
+    def stop(self):
+        self.process.terminate()
+        self.process.wait(timeout=4)
+        self.writer.join(timeout=1)
+        self.process.stdin.close()
+
+
+def peaks(device, seconds=0.25):
+    """Return the left and right peak levels arriving at a sink's monitor."""
+    size = int(RATE * seconds) * 8
+    recorder = subprocess.Popen(["parec", f"--device={device}.monitor", *RAW], stdout=subprocess.PIPE)
+    try:
+        recorder.stdout.read(size)  # let the stream settle
+        data = struct.unpack(f"<{size // 4}f", recorder.stdout.read(size))
+    finally:
+        recorder.terminate()
+        recorder.wait(timeout=4)
+        recorder.stdout.close()
+    return tuple(round(max(map(abs, data[i::2])), 4) for i in (0, 1))
+
+
+def near(found, expected, tolerance=0.002):
+    return all(abs(a - b) < tolerance for a, b in zip(found, expected))
+
+
+def streams():
+    """Return the sink name each pacat playback stream is connected to."""
+    index = {s["index"]: s["name"] for s in json.loads(command("pactl", "-f", "json", "list", "sinks"))}
+    return [index.get(i["sink"]) for i in json.loads(command("pactl", "-f", "json", "list", "sink-inputs"))
+            if i["properties"].get("application.process.binary") == "pacat"]
+
+
+def owned():
+    """Return the names of every node SoniX.Pro registered in the graph."""
+    return sorted(o["info"]["props"].get("node.name") for o in graph() if o["type"].endswith(":Node")
+                  and str(o["info"]["props"].get("node.name", "")).startswith("sonix_pro_"))
+
+
 def check(label):
     print("ok ·", label, flush=True)
 
@@ -79,10 +138,62 @@ def endpoints():
         unload(second)
 
 
+WORKER = """
+import os, sys, time
+sys.path.insert(0, "tests")
+from routing_flow import CopySession
+from sonix.profiles import FLAT
+phase, ending = sys.argv[1:]
+session = CopySession()
+def hold():
+    print(session.name, flush=True)
+    if ending == "exit":
+        sys.stdin.readline()
+        os._exit(0)  # leave without closing the session
+    time.sleep(30)
+if phase == "activation":
+    session.graph_state = hold  # stop while activation waits for its links
+session.open("speakers", FLAT)
+hold()
+"""
+
+
+def lifetime():
+    before = owned()
+    for phase in ("activation", "flowing"):
+        for ending in ("exit", "SIGTERM", "SIGKILL"):
+            player = Player() if phase == "flowing" else None
+            worker = subprocess.Popen([sys.executable, "-c", WORKER, phase, ending],
+                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+            try:
+                name = worker.stdout.readline().strip()
+                until(lambda: name in owned())
+                if phase == "flowing":
+                    until(lambda: streams() == [name])
+                    assert near(peaks("speakers"), Player.PEAKS), "audio did not flow through the route"
+                if ending == "exit":
+                    worker.stdin.write("\n")
+                    worker.stdin.flush()
+                else:
+                    worker.send_signal(getattr(signal, ending))
+                worker.wait(timeout=4)
+                until(lambda: owned() == before and name not in sinks())
+            finally:
+                if worker.poll() is None:
+                    worker.kill()
+                    worker.wait()
+                worker.stdin.close()
+                worker.stdout.close()
+                if player:
+                    player.stop()
+            check(f"S02.02 owned sink removed after {ending} during {phase}")
+
+
 def run():
     sink("speakers", "Speakers")
     until(lambda: default() == "speakers")
     endpoints()
+    lifetime()
 
 
 if __name__ == "__main__":

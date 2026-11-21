@@ -429,11 +429,22 @@ def volumes():
     quiet = sink("quiet", "Quiet")
     session = CopySession()
     try:
-        command("pactl", "set-sink-volume", "speakers", "70%")
-        command("pactl", "set-sink-volume", "quiet", "10%")
-        command("pactl", "set-sink-mute", "quiet", "1")
+        wanted = {"speakers": (("70%", "70%"), False), "quiet": (("10%", "10%"), True)}
+
+        def applied():
+            # The session manager may give a new output its stored or default volume a moment
+            # after it appears, so set the levels until they stay put.
+            command("pactl", "set-sink-volume", "speakers", "70%")
+            command("pactl", "set-sink-volume", "quiet", "10%")
+            command("pactl", "set-sink-mute", "quiet", "1")
+            time.sleep(0.3)
+            now = levels()
+            return all(now.get(name) == level for name, level in wanted.items())
+        until(lambda: "quiet" in sinks())
+        until(applied)
+        time.sleep(0.5)
         expected = levels()
-        assert expected["speakers"] == (("70%", "70%"), False) and expected["quiet"] == (("10%", "10%"), True)
+        assert all(expected[name] == level for name, level in wanted.items()), expected
         session.open("speakers", FLAT, FOLLOW)
         for turn in range(20):
             chosen = "quiet" if turn % 2 == 0 else "speakers"

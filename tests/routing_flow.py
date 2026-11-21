@@ -10,7 +10,7 @@ import threading
 import time
 
 from sonix.profiles import FLAT
-from sonix.session import Session, command, devices
+from sonix.session import FOLLOW, Session, command, devices
 
 RATE = 48000
 RAW = ["--raw", "--format=float32le", "--channels=2", f"--rate={RATE}", "--latency-msec=20"]
@@ -19,7 +19,7 @@ RAW = ["--raw", "--format=float32le", "--channels=2", f"--rate={RATE}", "--laten
 class CopySession(Session):
     """The owned route with PipeWire's built-in copy filter in place of the LV2 processor."""
 
-    def graph(self, values):
+    def graph(self, values, dry=False):
         return {"nodes": [{"type": "builtin", "name": "left", "label": "copy"},
                           {"type": "builtin", "name": "right", "label": "copy"}],
                 "inputs": ["left:In", "right:In"], "outputs": ["left:Out", "right:Out"]}
@@ -257,6 +257,30 @@ def disable():
         unload(spare)
 
 
+def follow():
+    spare = sink("spare", "Spare")
+    player = Player()
+    session = CopySession()
+    try:
+        session.open("speakers", FLAT, FOLLOW)
+        until(lambda: streams() == [session.name])
+        command("pactl", "set-default-sink", "spare")  # the listener picks another output
+        states = [session.reconcile() for _ in range(5)]
+        assert states == ["moved"] + ["active"] * 4, states
+        assert session.target == "spare" and default() == session.name
+        until(lambda: streams() == [session.name])
+        assert links_from(session.name + "_out") == [("FL", "spare", "FL"), ("FR", "spare", "FR")]
+        assert near(peaks("spare"), Player.PEAKS) and peaks("speakers") == (0.0, 0.0)
+        session.close()
+        until(lambda: owned() == [] and default() == "spare")
+        check("S03.01 follow mode makes one move to the newly chosen output and keeps it on disable")
+    finally:
+        session.close()
+        command("pactl", "set-default-sink", "speakers")
+        player.stop()
+        unload(spare)
+
+
 WORKER = """
 import os, sys, time
 sys.path.insert(0, "tests")
@@ -317,6 +341,7 @@ def run():
     moving_streams()
     rollback()
     disable()
+    follow()
     lifetime()
 
 

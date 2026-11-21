@@ -35,7 +35,12 @@ def eligible(sinks):
 def devices():
     return eligible(json.loads(command("pactl", "-f", "json", "list", "sinks")))
 
+FOLLOW, PIN = "follow", "pin"
+
+
 class Session:
+    """One owned route. `pin` keeps the chosen output; `follow` tracks the listener's output choice."""
+
     def __init__(self):
         self.handle = None
         self.library = None
@@ -43,11 +48,14 @@ class Session:
         self.name = PREFIX + uuid4().hex
         self.target = ""
         self.node = None
+        self.policy = PIN
+        self.values = None
+        self.dry = False
 
-    def graph(self, values):
+    def graph(self, values, dry=False):
         """Return the filter graph that processes the owned route."""
         return {"nodes": [{"type": "lv2", "name": "studio",
-                  "plugin": "https://www.ttox.tech/sonix/stereo", "control": dict(values, Dry=0)}],
+                  "plugin": "https://www.ttox.tech/sonix/stereo", "control": dict(values, Dry=int(dry))}],
                 "inputs": ["studio:Left","studio:Right"], "outputs": ["studio:OutLeft","studio:OutRight"]}
 
     def graph_state(self):
@@ -66,8 +74,10 @@ class Session:
                         if link["output-node-id"] == source)
         return nodes.get(self.name), to_target and sorted(pairs) == [("FL", "FL"), ("FR", "FR")]
 
-    def open(self, target, values):
+    def open(self, target, values, policy=PIN):
         validate(values)
+        if policy not in (FOLLOW, PIN):
+            raise ValueError("Unknown output policy.")
         if self.handle:
             raise RuntimeError("Playback is already enabled.")
         if target not in devices():
@@ -75,6 +85,11 @@ class Session:
         self.previous = command("pactl", "get-default-sink")
         if self.previous.startswith(PREFIX):
             raise RuntimeError("Another SoniX.Pro route is active.")
+        self.policy, self.values, self.dry = policy, dict(values), False
+        self.start(target)
+
+    def start(self, target):
+        """Create the filter for `target`, wait for both channels and take the default output."""
         self.target = target
         if self.library is None:
             os.environ["LV2_PATH"] = os.pathsep.join(filter(None, (str(BUILD / "lv2"), os.getenv("LV2_PATH"))))
@@ -84,7 +99,7 @@ class Session:
             self.library.sonix_close.argtypes = [ctypes.c_void_p]
             self.library.sonix_close.restype = None
         config = {"node.description": "SoniX.Pro", "audio.channels": 2, "audio.position": ["FL","FR"],
-                  "filter.graph": self.graph(values),
+                  "filter.graph": self.graph(self.values, self.dry),
                   "capture.props": {"node.name": self.name, "media.class": "Audio/Sink", "priority.session": 1},
                   "playback.props": {"node.name": self.name + "_out", "target.object": target,
                     "node.dont-fallback": True, "node.dont-move": True, "node.passive": True}}
@@ -114,8 +129,28 @@ class Session:
     def checkpoint(self, step):
         """Mark a completed activation step. Tests override this to inject failures."""
 
+    def reconcile(self):
+        """Bring the route in line with the policy. Returns off, active, waiting or moved.
+
+        Call it periodically off the audio thread. In follow mode an explicit
+        choice of another physical output in the system settings moves the
+        processed output there once and takes the default back.
+        """
+        if not self.handle:
+            return "off"
+        if self.policy == FOLLOW:
+            chosen = command("pactl", "get-default-sink")
+            if chosen != self.name and chosen != self.target and chosen in devices():
+                self.previous = chosen
+                self.release()
+                self.start(chosen)
+                return "moved"
+        node, linked = self.graph_state()
+        return "active" if node == self.node and linked else "waiting"
+
     def update(self, values, dry=False):
         validate(values)
+        self.values, self.dry = dict(values), dry
         if self.handle:
             # Match the node name again after a server restart to avoid acting on a reused ID.
             node, linked = self.graph_state()
@@ -126,11 +161,16 @@ class Session:
                 params.extend(["studio:" + key, float(value)])
             command("pw-cli", "set-param", str(node), "Props", json.dumps({"params": params}))
 
+    def release(self):
+        """Destroy the filter without touching the default output."""
+        if self.handle:
+            self.library.sonix_close(self.handle)
+            self.handle = self.node = None
+
     def close(self):
         if self.handle:
             try:
                 if command("pactl", "get-default-sink") == self.name and self.previous in devices():
                     command("pactl", "set-default-sink", self.previous)
             finally:
-                self.library.sonix_close(self.handle)
-                self.handle = self.node = None
+                self.release()

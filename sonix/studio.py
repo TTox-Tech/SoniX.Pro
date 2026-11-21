@@ -222,15 +222,14 @@ class Studio(Gtk.ApplicationWindow):
     def poll_route(self):
         if self.active and not self.busy and not self.closing:
             def checked(state):
-                node, linked = state
-                self.waiting = node != self.session.node or not linked
+                self.waiting = state == "waiting"
                 if self.waiting:
                     self.status.set_text("Waiting for selected output · disable to release the route.")
                 elif self.applied != self.revision:
                     self.apply()
                 else:
                     self.status.set_text(("Dry bypass · " if self.bypass.get_active() else "Active · ") + self.output.get_active_text())
-            self.job(self.session.graph_state, checked)
+            self.job(self.session.reconcile, checked)
         return True
 
     def select_profile(self, combo):

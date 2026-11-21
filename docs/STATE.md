@@ -1,6 +1,6 @@
 # SoniX.Pro | Project state
 
-**Updated** 2026-11-21T15:55Z · **main at** `426f386` · **Maintainer** TTox.Tech · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)
+**Updated** 2026-11-21T16:45Z · **main at** `426f386` · **Maintainer** TTox.Tech · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)
 
 This file is the single source of truth for *where the work stands*. Any person or coding agent, using any tool, should read it before starting and update it in the same PR as their change. The [development plan](DEVELOPMENT-PLAN.md) says *what* to build and in what order. The [PRD](PRD.md) is the product contract. This file says *what is done, what is verified, where, and what is waiting*. When this file and the plan disagree about status, this file wins. When they disagree about scope, the plan wins.
 
@@ -48,7 +48,7 @@ The cloud container is Ubuntu 24.04 with PipeWire 1.0.5 (no filter-chain LV2) an
 
 | PR | Branch | Status | Purpose |
 |---|---|---|---|
-| #21 | `design/studio-full-app` | open, draft | Studio design v3.0: whole planned window with R15–R44 placed, interactive mock-up `docs/design/studio-app.html`, nine images, tokens, states, keyboard map. Design only, no code. |
+| #21 | `design/studio-full-app` | open, draft | Studio design v3.1 (faceplate, LED meters, live analyser EQ, patchbay routing) on top of v3.0: whole planned window with R15–R44 placed, interactive mock-up `docs/design/studio-app.html`, nine images, tokens, states, keyboard map. Design only, no code. |
 
 Merged: PRs #1–#19 (#16 added the research, plan v2.3 and this file; #17 recorded the approvals and build order; #18 made the docs lean and rewrote the README; #19 added the new logo). `main` is the only long-lived branch.
 
@@ -60,7 +60,7 @@ Merged: PRs #1–#19 (#16 added the research, plan v2.3 and this file; #17 recor
 | 2026-11-21 | Owner | S05 gate: listener journey on a real desktop, first-time icon test | S05 → done |
 | 2026-11-20 | Owner | S01.02, S01.04 on the CachyOS rig; S01.05 on a Qubes AppVM | S01.06 decision |
 | 2026-11-21 | Owner | Physical S03 rows (USB unplug, monitor sleep, suspend/resume) | S03 → done |
-| 2026-11-21 | Owner | Review studio design v3.0 (`docs/design/STUDIO-CONSOLE.md`, `studio-app.html`) and approve or list changes | GUI rows from S07 on follow it |
+| 2026-11-21 | Owner | Review studio design v3.1 (`docs/design/STUDIO-CONSOLE.md`, `studio-app.html`) and approve or list changes | GUI rows from S07 on follow it |
 | 2026-11-21 | Owner | `CONTRIBUTING.md` was rewritten in PR #18; merge any local edits on top of it | Docs refresh |
 
 ## Decisions
@@ -144,6 +144,7 @@ Events: `merged`, `opened`, `verified-cloud`, `verified-hw`, `failed`, `blocked`
 2026-11-21T14:25Z | brand | PR #19 | opened | logo redrawn from the owner's concept as exact symmetric vectors; app icon, lockups, brand sheet and README header updated | TTox.Tech
 2026-11-21T14:28Z | brand | PR #19 | merged | new logo on main (426f386); recorded late | owner
 2026-11-21T15:55Z | design | PR #21 | opened | studio design v3.0: every approved requirement placed on Sound and Routing, three disclosure tiers, Advanced rack, plan tags, states, keyboard map, a11y and tokens; design only | TTox.Tech
+2026-11-21T16:45Z | design | PR #21 | updated | studio design v3.1: owner asked what looked AI-ish; one faceplate, neutral chrome with one signal colour, machined knobs, LED meters, live analyser, drag-on-curve and band listen, patchbay routing; design only | TTox.Tech
 ```
 
 **Prepared by TTox.Tech** · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)

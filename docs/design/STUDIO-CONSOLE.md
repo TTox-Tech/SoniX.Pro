@@ -1,6 +1,6 @@
 # SoniX.Pro | Studio design
 
-**Design v3.0 · 21 November 2026** · supersedes v2.0 of the same date · TTox.Tech · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)
+**Design v3.1 · 21 November 2026** · supersedes v3.0 and v2.0 of the same date · TTox.Tech · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)
 
 This is the design for the whole planned SoniX.Pro window: every approved requirement from R01 to R44 has a place. It keeps the two scenes from v2.0, **Sound** (shape what you hear) and **Routing** (where audio goes and how the app behaves), and adds the R25–R44 controls without adding tabs. v3.0 is a design document only. It changes no engine contract, no sprint order and no row in the plan.
 
@@ -15,6 +15,32 @@ The source of every image is [studio-app.html](studio-app.html), an interactive 
 | ![Plan tags](studio-v3-plan-tags.png) | ![Built today](studio-v3-built-today.png) |
 | **Light theme, Waiting state** | **High contrast, Bypassed state** |
 | ![Light, waiting](studio-v3-light-waiting.png) | ![Contrast, bypassed](studio-v3-contrast-bypassed.png) |
+| **Ice signal colour, phase scope, Alt-listen on 62 Hz** | **Shortcut sheet** |
+| ![Ice, scope, listen](studio-v3-ice-scope-listen.png) | ![Shortcuts](studio-v3-shortcuts.png) |
+
+## What changed in v3.1, and why
+
+The owner asked what made v3.0 look "AI-ish". The answer was the surface, not the feature placement, so v3.1 keeps every placement, tier and plan tag from v3.0 and changes how it looks and how it is touched.
+
+| v3.0 tell | Why it read as generated | v3.1 |
+|---|---|---|
+| Every module a floating rounded card | Dashboard and SaaS layout, not an instrument | One faceplate per scene. Sections are divided by an engraved hairline (dark line plus light line) and sit flush. Only displays are recessed wells. Radius 10 window, 4 controls, 3 wells. |
+| Cyan on every control | The default "dark mode" palette; nothing had hierarchy | Neutral chrome. One **signal colour** (amber by default, ice as a preference) is used only for the EQ curve, knob arcs, active LEDs and live cables. Meters use their own green, yellow and red. Selected tabs use the text colour, not the accent. |
+| Eight pill segmented controls | Web component look | Text tabs with a thin underline. Phase mode and channel link became one text button each. On/off controls are small hardware buttons with an LED. |
+| Spaced wordmark, UPPERCASE labels, mono numbers, helper sentences under toggles, avatar initials, dashed "Suggestion" box, white tooltip | Template tells | Wordmark in normal tracking. Sentence-case labels. Inter with tabular figures for all numbers. Help text moved to tooltips. Line icons for apps. The suggestion is a dashed ghost curve with a quiet Try button. Dark compact tooltip. |
+| Flat bars, flat discs, flat EQ well | Surfaces looked dead | Segmented LED meters with peak hold, clip LEDs and a scale. Machined knobs with a tick scale, knurled body and a value arc. Live analyser behind the EQ curve with a slow peak line, and a log grid. |
+| Settings-style Routing list | Read like a preferences page | A **patchbay**: apps on the left, presets in the middle, outputs on the right, joined by cables. Lit cables carry sound now; idle cables are grey; the Bypass preset cable is dashed. |
+
+New direct interactions (all also reachable by keyboard):
+
+- Drag EQ nodes on the curve itself in both views. Graphic nodes move in gain only; parametric nodes move in frequency and gain.
+- Hover a node or fader for a readout of frequency, gain and Q. Scroll on a node: Q in parametric, gain in graphic.
+- Hold **Alt** on a node to listen to that band alone (a band-pass solo, shown as a shaded band). Release to return.
+- Double-click any node, fader or knob to reset it. Shift while dragging gives fine steps. Dragging a fader cap is relative, so it never jumps.
+- In Routing, drag a cable from an app's jack to a preset. Keyboard users press Enter on the app's preset label to cycle it; in GTK this is also a dropdown per app row. Click or press Enter on an output to send everything there.
+- **Shift+A** toggles the analyser.
+
+The analyser is shown on in the images to show the look. In the app it stays off by default, as R42 requires.
 
 ## Planned UI stays marked as planned
 
@@ -44,7 +70,7 @@ Everything that is about a device, an app or the app's behaviour goes to **Routi
 ## Principles (unchanged from v2.0)
 
 1. **Icons first, words where they matter.** Every action is an icon with a tooltip; text stays for section, knob, device and app names and for toggle descriptions.
-2. **One accent for "live".** Ice blue marks only what is active. Amber means caution, red means clip or error.
+2. **One signal colour.** It marks only the signal path and what is live (amber by default since v3.1, ice blue as a preference). Meters keep green, yellow and red. Caution is a separate amber-orange in warnings only; red means clip or error.
 3. **Machined, not decorated.** Graphite chassis, recessed modules, knurled knobs, slim fader caps. No glow halos, glass, wood or gradients beyond a light bevel.
 4. **Precise numbers.** Tabular monospaced figures, one decimal, signed dB.
 5. **Calm by default.** Meters move only while audio plays and the window is visible. Tooltips never cover their control; each has a title, one plain sentence and its key.
@@ -69,7 +95,7 @@ Everything that is about a device, an app or the app's behaviour goes to **Routi
 
 Grid: left column (Equalizer 430 px, Character below), right column Output 320 px, full height.
 
-**Equalizer.** Header: Graphic/Parametric (R41), Low latency/Music with its added delay in amber (R25), channel switch L R/L/R (R14), spectrum toggle (R42, off by default; moved here from Preferences), Flat, Undo. Display: 20 Hz–22 kHz by ±12 dB with the RBJ curve the engine applies. In **Graphic**, ten faders sit under their nodes (unchanged from S05). In **Parametric**, nodes are numbered and draggable, scroll changes Q, and a band strip lists up to 16 bands; the selected band shows type, frequency, gain, Q and a **Dynamic** switch (R26). A dynamic band is drawn with a dashed amber ring. The R39 suggestion appears as a dismissible amber-dashed chip in the display, never applied without Preview.
+**Equalizer.** Header: Graphic/Parametric (R41), Low latency/Music with its added delay in amber (R25), channel switch L R/L/R (R14), spectrum toggle (R42, off by default; moved here from Preferences), Flat, Undo. Display: 20 Hz–22 kHz by ±12 dB with the RBJ curve the engine applies. In **Graphic**, ten faders sit under their nodes (unchanged from S05). In **Parametric**, nodes are numbered and draggable, scroll changes Q, and a band strip lists up to 16 bands; the selected band shows type, frequency, gain, Q and a **Dynamic** switch (R26). A dynamic band is drawn with a dashed amber ring. The R39 suggestion appears as a dashed ghost curve with a quiet Try and dismiss in the display, never applied silently (Try is undoable). Since v3.1, nodes are draggable on the curve in both views, Alt holds a band solo, and the Graphic faders follow the hovered node.
 
 **Character.** Five knobs, 0–10. Under Bass and Clarity a Tone/Harmonic switch (R29, R30). Under Width a correlation bar (R32). Under the others, "neutral at 0". **Advanced** opens the rack.
 
@@ -78,6 +104,8 @@ Grid: left column (Equalizer 430 px, Character below), right column Output 320 p
 **Output.** Meters/Scope switch. Meters view: L, R and GR bars (−60 to 0 dBFS, amber above −6, red above −1, 1.5 s hold), master knob, Peak L/R, True peak dBTP (R17), GR (S07.05), Loudness M/S/I with reset (R18), Headroom bar (R17), Ceiling dBFS/dBTP (R17), Steady level switch with target (R28), Ear guard chip for the current output (R43, set in Routing). Scope view: goniometer and correlation meter with the mono-safety note (R42, R32).
 
 ## Routing scene
+
+Since v3.1 the top half of Routing is one **patchbay** that holds the Output device and Apps modules below: apps (left) → presets (middle) → outputs (right), joined by cables. Correction and App behaviour sit underneath. The contents per module are unchanged:
 
 | Module | Contents | Rows |
 |---|---|---|
@@ -99,7 +127,7 @@ Outside the window: the tray menu (R22) mirrors Active state, Turn off, Bypass, 
 | Waiting | amber · WAITING | Amber banner: "Waiting for UMC22. Playback resumes when it returns. Nothing plays through other outputs." Action: Choose another output | ring on |
 | Error | red · ERROR | Red banner: "The audio service stopped. Your apps play normally. SoniX.Pro released its route." Action: Reconnect | ring off |
 
-Control-level states: hover lifts text to `text`; pressed toggles get the accent outline plus a 2 px underline bar; focus is a 2 px ring in `focus` with 2 px offset; disabled controls do not exist (hidden by rule above); edited preset shows the ice dot; clip latches a red CLIP label on the meter until clicked.
+Control-level states: hover lifts text to `text`; pressed hardware buttons sink (inset shadow) and light their LED in the signal colour, and selected tabs get a 1.5 px underline in the text colour; focus is a 2 px ring in `focus` with 2 px offset; disabled controls do not exist (hidden by rule above); an edited preset shows *edited* in the preset display; clip latches a red CLIP label on the meter until clicked.
 
 ## Keyboard map
 
@@ -119,6 +147,7 @@ Single-letter keys work only when focus is not in a text field. On a focused fad
 | Flat EQ | Ctrl+0 | Preferences | Ctrl+, |
 | Shortcuts | ? | Close, cancel | Esc |
 | Quit | Ctrl+Q | Next control | Tab |
+| Analyser **v3.1** | Shift+A | Listen to one band **v3.1** | Alt + hold a node |
 
 Global shortcuts (R23) are a separate, opt-in set bound through the portal: enable, bypass and next preset.
 
@@ -140,44 +169,43 @@ Global shortcuts (R23) are a separate, opt-in set bound through the portal: enab
 
 Colours are named variables in one window-scoped CSS provider (`sonix/theme.py`), with dark, light and high-contrast blocks. v3.0 adds the five tokens marked **new**; the rest already exist.
 
+v3.1 replaces the v3.0 colour table. Values are the dark block; light and contrast blocks are in the mock-up's `.win[data-theme-app]` rules and map one to one onto `sonix/theme.py`.
+
 | Token | Dark | Light | Contrast | Use |
 |---|---|---|---|---|
-| chassis | #0d0f11 | #e4e7ea | #000000 | Window |
-| module | #121518 | #f3f5f7 | #000000 | Module panels |
-| well | #0a0c0e | #ffffff | #000000 | Displays, inputs |
-| line | #1d2125 | #cdd2d7 | #ffffff | Borders |
-| raise **new** | #1b1e22 | #e9ecef | #000000 | Buttons |
-| raise2 **new** | #24282d | #ffffff | #111111 | Pressed segment, knob body |
-| text | #e6e8eb | #15181b | #ffffff | Values, names |
-| dim | #8d939b | #4d545c | #ffffff | Labels |
-| faint | #555b63 | #7d848c | #c8c8c8 | Units, zero values |
-| cap | #2a2f35 | #d5dade | #3a3a3a | Off LEDs |
-| trough | #060708 | #b9c0c6 | #9a9a9a | Fader and meter tracks |
-| accent | #62d6ee | #1c8da6 | #7fe6ff | Live state only |
-| accent-soft **new** | accent at 14 % | accent at 12 % | accent at 20 % | Selected rows, curve fill |
-| accent-line **new** | accent at 42 % | accent at 50 % | accent | Pressed outlines |
-| caution | #f0a73a | #a65f00 | #ffc14d | GR, warnings, added latency |
-| caution-soft **new** | caution at 14 % | caution at 12 % | caution at 18 % | Warning strips |
-| clip | #ff5a4a | #c8281c | #ff7a6e | Clip, error |
-| tip / tip_text | #e9ecef / #111417 | #1b1f23 / #f3f5f7 | #ffffff / #000000 | Tooltips |
-| focus | #62d6ee | #1c8da6 | #ffff00 | Focus ring |
+| chassis | #131416 | #cfccc5 | #000000 | Header, status bar, popovers |
+| face1 / face2 | #1d1e21 / #17181a | #e4e1db / #d9d6cf | #000000 | Faceplate gradient, with a 3 px brushed texture at 1 % (off in contrast) |
+| well / well-edge | #0b0c0d / #050506 | #f7f5f1 / #a9a59d | #000000 / #ffffff | Recessed displays: EQ, meters, LCDs, value readouts |
+| hair-d / hair-l | #08090a / white 4.5 % | #b4b0a8 / white 60 % | #ffffff / none | Engraved section dividers |
+| line | #2a2b2f | #bdb9b1 | #ffffff | Grid lines, chip outlines |
+| cap1 / cap2 / cap-edge | #2c2e32 / #202125 / #08090a | #fbfaf7 / #dcd9d2 / #8f8b83 | #000 / #000 / #fff | Hardware buttons, fader caps |
+| kb1 / kb2, kc1 / kc2, k-ptr | #4a4c52 / #18191c, #34363b / #222327, #f4f1ea | #fff / #c7c3bb, #f4f2ee / #dedad3, #1b1a18 | black, white pointer | Knob body, cap, pointer |
+| text / dim / faint / ghost | #ebe8e2 / #a29e96 / #64615c / #3a3936 | #1b1a18 / #55524c / #87837b / #b9b5ad | #fff / #fff / #d0d0d0 / #8a8a8a | Values, labels, units, unlit LEDs |
+| accent (signal) | #f2a93b (ice #7cc8dc) | #b8650a (ice #1c7f98) | #ffb000 | Curve, knob arcs, lit LEDs, live cables, Apply |
+| accent-soft / accent-glow | accent at 13 % / 55 % | 12 % / 35 % | 25 % / none | Curve fill, selected output, LED halo |
+| m-ok / m-hot / m-clip | #5fc27c / #e8c33f / #ef4b3c | #2e9a52 / #b98d00 / #c8281c | #3dff7a / #ffe600 / #ff5a4a | Meter segments below −12, −12 to −3, above −3 dBFS |
+| m-gr | accent | accent | #ffb000 | Gain reduction |
+| caution | #e8a83c | #9a5a00 | #ffc14d | Warnings, added latency, suggestion ghost |
+| clip | #ef4b3c | #c8281c | #ff5a4a | Clip LED, error |
+| tip / tip-text / tip-edge | #0e0f10 / #d9d6cf / #34353a | #1b1a18 / #f1efea | #000 / #fff / #fff | Tooltips |
+| focus | accent | accent | #ffff00 | Focus ring |
 
 | Other tokens | Value |
 |---|---|
-| Type | Inter (UI), JetBrains Mono (all numbers, tabular). Sizes 10, 10.5, 11, 12, 12.5, 15 px. Labels in capitals take 0.06–0.12 em tracking. |
-| Radius | window 14, module 10, control 7, small 5–6 px |
-| Spacing | 4 px grid. Module padding 14, gaps 6/8/12, scene padding 12 × 16 |
-| Sizes | Header 64, status 32, module header 40, icon button 36 or 28, knob 80 (character), 72 (master), 50 (rack) |
-| Icons | 24 px grid, 1.6 px stroke, round caps, `currentColor`. The 36 S05 icons stay; v3.0 adds 9: `spectrum`, `rack`, `ear`, `bt`, `book`, `sweep`, `cpu`, `chevron-down`, `chevron-up`. Each lands with the row that first uses it. |
+| Type | Inter for everything, tabular figures for numbers (`font-feature-settings: "tnum"`). Sentence case, no tracked capitals. Sizes 9.5 (scales), 10.5, 11.5, 12.5, 13.5 (wordmark), 28 (short-term LUFS). Mono only in plan tags. |
+| Radius | window 10, hardware buttons 4, wells 3, LED round |
+| Spacing | 4 px grid. Section padding 14, header row 34 |
+| Sizes | Header 50, status 28, hardware button 28, knob 88 (character), 96 (master), 46 (rack), fader cap 28 × 15, meter segment 3 + 1 px |
+| Icons | Unchanged from v3.0, plus `browser`, `music`, `play`, `chat`, `rec` for patchbay app rows (in GTK the app's own icon is used when the desktop file has one). |
 
 ## GTK 4 implementation notes
 
 - Scenes: `Gtk.Stack` + styled `Gtk.StackSwitcher`, as built in S05.
-- Mode switches: linked `Gtk.ToggleButton` groups (`.linked`), one per switch.
+- Mode switches: flat `Gtk.ToggleButton` groups styled as text tabs; on/off controls are `Gtk.ToggleButton` with a drawn LED child.
 - Advanced rack: a `Gtk.Overlay` child over the left column of the Sound grid, shown with a `Gtk.Revealer` (slide-up, none under reduced motion). Esc and the close button hide it.
 - Preset menu, main menu and the latency panel: `Gtk.Popover` / `Gtk.PopoverMenu`.
 - Banners for Waiting and Error: `Gtk.Revealer` at the top of the body; Adwaita's banner is not used so Breeze looks the same.
-- Curve, faders, knobs, meters, spectrum, goniometer and the multiband display are custom widgets drawn with `Gtk.Snapshot`, like the S05 widgets. The spectrum and goniometer read the R42 ring buffer on the UI thread and stop drawing when hidden.
+- Curve, faders, knobs, meters, spectrum, goniometer, the multiband display and the patchbay cables are custom widgets drawn with `Gtk.Snapshot`, like the S05 widgets. Knob gradients and the brushed texture are `Gsk` radial and linear gradient nodes, not images. Patchbay drag uses `Gtk.DragSource` on the app jack and `Gtk.DropTarget` on preset rows. The spectrum and goniometer read the R42 ring buffer on the UI thread and stop drawing when hidden.
 - Shortcut sheet: `Gtk.ShortcutsWindow`, fed from the same table as the `Gtk.ShortcutController`. Single-letter shortcuts use a controller with `Gtk.ShortcutScope.LOCAL` on the window and are skipped while a `Gtk.Text` has focus.
 - The plan tags and the review bar exist only in the mock-up.
 

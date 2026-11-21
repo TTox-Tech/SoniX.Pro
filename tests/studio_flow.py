@@ -85,8 +85,9 @@ def run():
         ui.power.emit("clicked")
         until(lambda: ui.active and not ui.busy)
         measure("Enable at −6 dB", (0.0802, 0.0251))
-        until(lambda: ui.meters[0][0].get_value() > 0)
-        assert abs(float(ui.meters[0][1].get_text().split()[0]) + 21.9) < 0.2
+        until(lambda: ui.meter.channels[0].hold > -60)
+        until(lambda: ui.readouts[0].get_text().startswith("-21."))
+        assert abs(float(ui.readouts[0].get_text()) + 21.9) < 0.2, ui.readouts[0].get_text()
         ui.bypass.set_active(True)
         until(lambda: ui.applied == ui.revision and not ui.busy)
         measure("Dry bypass", (0.16, 0.05))

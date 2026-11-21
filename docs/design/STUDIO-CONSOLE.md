@@ -106,3 +106,10 @@ Rules:
 - One window-scoped CSS provider holds all colours as named variables, with separate dark, light and high-contrast blocks.
 - Tooltips use `Gtk.Widget.set_tooltip_markup`, styled by the same provider.
 - Each control lands with its own sprint row. A control whose engine row or requirement is not yet delivered stays hidden, never greyed out.
+
+## Build notes (S05)
+
+- The 36 icons ship as `data/icons/NAME.svg`, one stroked path each with `currentColor`. GTK's symbolic-icon loader recolours fills only, so the window draws each path with `GskPath` in the widget's theme colour instead of loading it through `Gtk.IconTheme`. The result recolours with dark, light and high-contrast exactly as specified.
+- GTK 4 has no per-application tooltip delay, so tooltips follow the desktop's own delay rather than a fixed 600 ms.
+- The theme follows the desktop's appearance setting through the settings portal (`color-scheme`, `contrast`) and falls back to dark. `SONIX_THEME=dark|light|contrast` forces a block for reviews.
+- `tests/console-session.sh` drives the whole console against a scripted audio system on a private display, so every S05 row except the real-desktop gate is checked without PipeWire.

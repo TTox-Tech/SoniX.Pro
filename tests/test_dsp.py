@@ -4,6 +4,7 @@ import unittest
 import fixtures
 from dsp import RENDER, amplitude, db, render
 from sonix.meter import Meters, dbfs, text
+from sonix.response import response_db
 
 # The output ceiling as the processor holds it, in single precision.
 CEILING = struct.unpack("<f", struct.pack("<f", 0.98))[0]
@@ -119,6 +120,48 @@ class StereoBlockTest(unittest.TestCase):
                 self.assertAlmostEqual(dbfs(report["input_peak"][side]), fixtures.TONE_DB, delta=0.05)
                 self.assertAlmostEqual(dbfs(report["output_peak"][side]), fixtures.TONE_DB - 6, delta=0.05)
             self.assertEqual(text(-20.004), "-20.0 dBFS")
+
+    def test_drawn_response_matches_the_rendered_equalizer(self):
+        gains = (4, 1.9, 0, 0, -1.5, -1.5, 0, 1.5, 2.5, 1)
+        controls = [f"EQ{i}={g}" for i, g in enumerate(gains)]
+        between = (45, 90, 700, 3000, 11000)  # points between the band centres
+        for rate in fixtures.RATES:
+            left, right = fixtures.fixtures(rate)["band-steps"]
+            step = round(fixtures.BAND_SECONDS * rate)
+            out_l, _, _ = render(left, right, rate, *controls)
+            for band, hz in enumerate(fixtures.BANDS):
+                segment = slice(band * step + step // 2, (band + 1) * step - step // 8)
+                measured = db(amplitude(out_l[segment], hz, rate) / amplitude(left[segment], hz, rate))
+                self.assertAlmostEqual(response_db(gains, hz, rate), measured, delta=0.25, msg=(rate, hz))
+            for hz in between:
+                tone = fixtures.tone(hz, fixtures.TONE_DB, 0.5, rate)
+                out, _, _ = render(tone, tone, rate, *controls)
+                segment = slice(rate // 4, rate // 2 - rate // 20)
+                measured = db(amplitude(out[segment], hz, rate) / amplitude(tone[segment], hz, rate))
+                self.assertAlmostEqual(response_db(gains, hz, rate), measured, delta=0.25, msg=(rate, hz))
+
+    def test_drawn_response_includes_the_bass_and_clarity_knobs(self):
+        gains, knobs = (0, 0, 2, 0, 0, 0, -1, 0, 0, 0), {"Bass": 6, "Clarity": 4}
+        controls = [f"EQ{i}={g}" for i, g in enumerate(gains)] + [f"{k}={v}" for k, v in knobs.items()]
+        rate = 48000
+        for hz in (60, 95, 250, 1500, 3400, 6000):
+            tone = fixtures.tone(hz, fixtures.TONE_DB - 12, 0.5, rate)
+            out, _, _ = render(tone, tone, rate, *controls)
+            segment = slice(rate // 4, rate // 2 - rate // 20)
+            measured = db(amplitude(out[segment], hz, rate) / amplitude(tone[segment], hz, rate))
+            self.assertAlmostEqual(response_db(gains, hz, rate, knobs), measured, delta=0.25, msg=hz)
+
+    def test_silence_after_playback_costs_no_more_than_silence(self):
+        # Filter and echo states must not decay into slow subnormal numbers once audio stops.
+        import time
+        rate = 48000
+        tone = fixtures.tone(1000, -6, 1, rate) + [0.0] * (rate * 20)
+        timings = {}
+        for name, signal in (("after", tone), ("quiet", [0.0] * len(tone))):
+            start = time.monotonic()
+            render(signal, signal, rate, "EQ0=6", "Bass=5", "Ambience=5")
+            timings[name] = time.monotonic() - start
+        self.assertLess(timings["after"], 1.8 * timings["quiet"], timings)
 
 
 class MeterLibraryTest(unittest.TestCase):

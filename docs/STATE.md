@@ -48,9 +48,9 @@ The cloud container is Ubuntu 24.04 with PipeWire 1.0.5 (no filter-chain LV2) an
 
 | PR | Branch | Status | Purpose |
 |---|---|---|---|
-| #16 | `docs/feature-research-statefile` | open, draft | Feature research, proposed R25–R44 and Phase G, and this state file |
+| #17 | `docs/feature-research-statefile` | open, draft | Records the approval of R15–R44 and the approved build order (plan v2.4, PRD v1.1) |
 
-Merged and deleted: PRs #1–#15. `main` is the only long-lived branch.
+Merged: PRs #1–#16 (#16 added the feature research, plan v2.3 and this file). `main` is the only long-lived branch.
 
 ## Pending human checks
 
@@ -123,12 +123,13 @@ Events: `merged`, `opened`, `verified-cloud`, `verified-hw`, `failed`, `blocked`
 2026-11-21T11:16Z | S06 | PR #14 | merged | S06.01-S06.09: preset format 2, atomic saves, export/import, per-output bindings, v1 upgrade, launcher, uninstall, PKGBUILD | TTox.Tech
 2026-11-21T11:16Z | S06 | S06.10 | blocked | waiting on owner CachyOS run: make check, make arch, pacman -U, menu launch, wired/USB/BT, upgrade, uninstall | owner
 2026-11-21T11:28Z | S03 | PR #15 | merged | S03.07 volume check waits for a new output's levels to settle; failure seen on owner CachyOS with WP 0.5 | TTox.Tech
-2026-11-21T11:57Z | plan | PR #16 | proposed | plan v2.3: research of 32 ideas, proposed R25-R44 and Phase G (S17-S24); none approved | TTox.Tech
-2026-11-21T11:57Z | process | PR #16 | opened | docs/STATE.md and AGENTS.md added; updating STATE.md is now part of every sprint review and gate | TTox.Tech
+2026-11-21T12:05Z | plan | PR #16 | proposed | plan v2.3: research of 32 ideas, proposed R25-R44 and Phase G (S17-S24); none approved | TTox.Tech
+2026-11-21T12:05Z | process | PR #16 | opened | docs/STATE.md and AGENTS.md added; updating STATE.md is now part of every sprint review and gate | TTox.Tech
 2026-11-21T12:02Z | plan | R15-R44 | approved | owner approved all of R15-R44; build bottom to top with each feature at its own layer; R37 and R39 kept as investigations | owner
 2026-11-21T12:02Z | plan | R25 | decision | linear-phase EQ is an opt-in music mode with a latency exception | owner
 2026-11-21T12:02Z | plan | R20 S15.05 | decision | widest headphone coverage: user AutoEQ file plus OPRA list (CC BY-SA 4.0); AutoEq results not bundled | owner
-2026-11-21T12:20Z | plan | PR #16 | note | plan v2.4 and PRD v1.1 record the approvals; approved build order S06.10 S07 S14 S17 S18 S13 S16 S08 S09 S10 S11 S12 S15 S19-S24 | TTox.Tech
+2026-11-21T12:03Z | plan | PR #16 | merged | feature research, plan v2.3, STATE.md and AGENTS.md on main (48feb1c) | owner
+2026-11-21T12:20Z | plan | PR #17 | opened | plan v2.4 and PRD v1.1 record the approvals; approved build order S06.10 S07 S14 S17 S18 S13 S16 S08 S09 S10 S11 S12 S15 S19-S24 | TTox.Tech
 ```
 
 **Prepared by TTox.Tech** · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)

@@ -231,6 +231,66 @@ def rollback():
         unload(spare)
 
 
+def rebuild_rollback():
+    """A failed automatic rebuild restores our default and remains retryable."""
+    spare = sink("rebuild_spare", "Rebuild spare")
+    session = CopySession()
+    session.target = session.previous = "speakers"
+    session.values = FLAT.copy()
+    session.wanted = True
+    try:
+        for override in (False, True):
+            def fail(step):
+                if step == "default":
+                    if override:
+                        command("pactl", "set-default-sink", "rebuild_spare")
+                    raise Injected("rebuild default")
+
+            session.checkpoint = fail
+            assert session.reconcile() == "waiting"
+            assert session.handle is None and session.wanted
+            expected = "rebuild_spare" if override else "speakers"
+            until(lambda: owned() == [] and default() == expected)
+            if override:
+                command("pactl", "set-default-sink", "speakers")
+
+        session.checkpoint = lambda _: None
+        assert session.reconcile() == "rebuilt"
+        until(lambda: default() == session.name)
+        check("S03.06 a failed rebuild restores owned defaults and can retry")
+    finally:
+        session.close()
+        unload(spare)
+
+
+def follow_rebuild_rollback():
+    """A failed Follow transition keeps the listener's new system output."""
+    spare = sink("follow_rebuild_spare", "Follow rebuild spare")
+    session = CopySession()
+    try:
+        session.open("speakers", FLAT, FOLLOW)
+        command("pactl", "set-default-sink", "follow_rebuild_spare")
+
+        def fail(step):
+            if step == "default":
+                raise Injected("follow rebuild default")
+
+        session.checkpoint = fail
+        assert session.reconcile() == "waiting"
+        assert session.handle is None and session.wanted
+        until(lambda: owned() == [] and default() == "follow_rebuild_spare")
+        session.checkpoint = lambda _: None
+        assert session.reconcile() == "rebuilt"
+        until(lambda: default() == session.name)
+        session.close()
+        until(lambda: default() == "follow_rebuild_spare")
+        check("S03.01 a failed Follow transition preserves the chosen output and retries")
+    finally:
+        session.close()
+        command("pactl", "set-default-sink", "speakers")
+        unload(spare)
+
+
 def disable():
     spare = sink("spare", "Spare")
     playing = Player()
@@ -518,6 +578,8 @@ def run():
     new_streams()
     moving_streams()
     rollback()
+    rebuild_rollback()
+    follow_rebuild_rollback()
     disable()
     follow()
     pinned()

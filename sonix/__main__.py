@@ -58,6 +58,8 @@ def main():
         if args.command == "render":
             if not args.source.is_file():
                 parser.error(f"input file does not exist: {args.source}")
+            if args.destination.exists():
+                parser.error(f"output file already exists, choose another name: {args.destination}")
             subprocess.run([
                 ffmpeg, "-nostdin", "-v", "error", "-n", "-i", str(args.source.resolve()),
                 "-map", "0:a:0", "-af", filters, "-c:a", "pcm_s24le", "-f", "wav",

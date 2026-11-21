@@ -297,6 +297,16 @@ def run():
           read_preset(preset_dir() / "Console test.json")["Width"] == 4.0 and not ui.presets.edited.get_visible()
           and not any(isinstance(w, Gtk.Dialog) and w.get_visible() for w in Gtk.Window.list_toplevels()))
 
+    # S06.03 — loading a preset sets every control and sends the stored values to the engine
+    ui.presets.set_active_id("Flat")
+    until(lambda: ui.applied == ui.revision and not ui.busy)
+    ui.presets.set_active_id("Console test")
+    until(lambda: ui.applied == ui.revision and not ui.busy)
+    stored = read_preset(preset_dir() / "Console test.json")
+    sent = [c for c in audio.calls if c[0] == "update"][-1][1]
+    check("S06.03 a loaded preset sets every control and reaches the engine",
+          sent == stored and all(ui.sliders[k].get_value() == v for k, v in stored.items()))
+
     # S05.07 — meters
     ui.meter.feed([-6.0, -20.0], 0.05)
     ui.active = False  # keep read_levels from overwriting the fed values with live readings

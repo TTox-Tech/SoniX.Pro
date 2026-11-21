@@ -165,6 +165,26 @@ class StereoBlockTest(unittest.TestCase):
             measured = db(amplitude(out[segment], hz, rate) / amplitude(tone[segment], hz, rate))
             self.assertAlmostEqual(response_db(gains, hz, rate, knobs), measured, delta=0.25, msg=hz)
 
+    def test_a_saved_preset_renders_the_response_it_stores(self):
+        # S06.03: save, read back as a fresh start would, render, and measure against the stored values.
+        import os
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        from sonix.profiles import FLAT, preset_dir, read_preset, save_preset
+        with TemporaryDirectory() as root, patch.dict(os.environ, XDG_CONFIG_HOME=root):
+            save_preset("Measured", dict(FLAT, Master=-4, Bass=5, Clarity=3, EQ1=4, EQ4=-3.5, EQ7=2.5, EQ9=-6))
+            values = read_preset(preset_dir() / "Measured.json")
+        gains = [values[f"EQ{i}"] for i in range(10)]
+        controls = [f"{key}={value}" for key, value in values.items()]
+        rate = 48000
+        for hz in (62, 95, 500, 3400, 4000, 16000):
+            tone = fixtures.tone(hz, fixtures.TONE_DB - 6, 0.5, rate)
+            out, _, _ = render(tone, tone, rate, *controls)
+            segment = slice(rate // 4, rate // 2 - rate // 20)
+            measured = db(amplitude(out[segment], hz, rate) / amplitude(tone[segment], hz, rate))
+            expected = values["Master"] + response_db(gains, hz, rate, values)
+            self.assertAlmostEqual(expected, measured, delta=0.25, msg=hz)
+
     def test_silence_after_playback_costs_no_more_than_silence(self):
         # Filter and echo states must not decay into slow subnormal numbers once audio stops.
         import time

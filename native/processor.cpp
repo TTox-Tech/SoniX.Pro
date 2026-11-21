@@ -10,8 +10,16 @@
 namespace {
 // The GUI and the filter live in the same process. Publish one peak per channel
 // per block. The meter reader consumes peaks without taking the audio thread's lock.
+// Slots 0 and 1 hold the output channels, 2 and 3 the input channels.
 static_assert(std::atomic<float>::is_always_lock_free);
-std::array<std::atomic<float>, 2> peaks{};
+std::array<std::atomic<float>, 4> peaks{};
+// Deepest limiter gain reduction since the last read, as a linear gain (1 means none).
+std::atomic<float> reduction_floor{1.0f};
+void publish_reduction(float gain) {
+    float old = reduction_floor.load(std::memory_order_relaxed);
+    while (gain < old && !reduction_floor.compare_exchange_weak(old, gain, std::memory_order_relaxed)) {
+    }
+}
 void publish_peak(int ch, float value) {
     float old = peaks[ch].load(std::memory_order_relaxed);
     while (old < value && !peaks[ch].compare_exchange_weak(old, value, std::memory_order_relaxed)) {
@@ -19,7 +27,6 @@ void publish_peak(int ch, float value) {
 }
 
 constexpr double pi = 3.141592653589793;
-constexpr std::array<int, 10> frequencies{31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000};
 enum Port {
     Left,
     Right,
@@ -59,28 +66,65 @@ struct Peak {
     }
 };
 
+// Live control changes glide to their targets so a slider move never steps the waveform.
+// Gains move per sample; filter gains retune every `Retune` samples. Both settle in about 50 ms.
+constexpr unsigned Retune = 16;
+constexpr double Ceiling = 0.98;  // sample-peak ceiling of the enhanced path
+constexpr double Glide = 0.010;  // one-pole time constant in seconds
+
 struct Processor {
     std::array<float *, EqStart + 10> ports{};
     std::array<Peak, 12> filters{};
+    std::array<double, 12> filter_db{};
     std::vector<std::array<float, 2>> delay;
     size_t cursor = 0;
     double rate, envelope = 0, release, wet_mix = 1;
+    double master = 1, width = 1, wet = 0, drive = 1, follow, filter_follow;
+    bool primed = false;
     explicit Processor(double hz)
-        : delay(std::max(1, int(hz * 0.041))), rate(hz), release(std::exp(-1 / (hz * 0.09))) {}
+        : delay(std::max(1, int(hz * 0.041))), rate(hz), release(std::exp(-1 / (hz * 0.09))),
+          follow(1 - std::exp(-1 / (hz * Glide))), filter_follow(1 - std::exp(-double(Retune) / (hz * Glide))) {}
     float value(int port) const { return ports[port] ? *ports[port] : 0.0f; }
-    void run(unsigned n) {
+    std::array<double, 12> filter_targets() const {
+        std::array<double, 12> target{};
         for (int i = 0; i < 10; ++i)
-            filters[i].tune(value(EqStart + i), frequencies[i], rate);
-        filters[10].tune(value(Bass) * 0.85, 95, rate);
-        filters[11].tune(value(Clarity) * 0.7, 3400, rate);
-        const double master = std::pow(10.0, value(Master) / 20.0);
-        const double width = 1 + value(Width) * 0.08, wet = value(Ambience) * 0.032;
-        const double drive = 1 + value(Dynamics) * 0.16;
+            target[i] = value(EqStart + i);
+        target[10] = value(Bass) * 0.85;
+        target[11] = value(Clarity) * 0.7;
+        return target;
+    }
+    void retune(const std::array<double, 12> &target, bool jump) {
+        static constexpr std::array<double, 12> centre{31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000, 95, 3400};
+        for (int i = 0; i < 12; ++i) {
+            double &now = filter_db[i];
+            now = jump || std::abs(target[i] - now) < 1e-4 ? target[i] : now + (target[i] - now) * filter_follow;
+            filters[i].tune(float(now), centre[i], rate);
+        }
+    }
+    void run(unsigned n) {
+        const auto target = filter_targets();
+        const double master_to = std::pow(10.0, value(Master) / 20.0);
+        const double width_to = 1 + value(Width) * 0.08, wet_to = value(Ambience) * 0.032;
+        const double drive_to = 1 + value(Dynamics) * 0.16;
+        if (!primed) {
+            master = master_to, width = width_to, wet = wet_to, drive = drive_to;
+            retune(target, true);
+            primed = true;
+        }
         const bool dry = value(Dry) > 0.5;
-        float maximum[2]{};
+        float maximum[2]{}, received[2]{};
+        double deepest = 1;
         const double step = 1.0 / (0.005 * rate);
         for (unsigned i = 0; i < n; ++i) {
+            if (i % Retune == 0)
+                retune(target, false);
+            master += (master_to - master) * follow;
+            width += (width_to - width) * follow;
+            wet += (wet_to - wet) * follow;
+            drive += (drive_to - drive) * follow;
             const float left = ports[Left][i], right = ports[Right][i];
+            received[0] = std::max(received[0], std::abs(left));
+            received[1] = std::max(received[1], std::abs(right));
             double x[2] = {left, right};
             for (auto &filter : filters)
                 for (int ch = 0; ch < 2; ++ch)
@@ -96,7 +140,9 @@ struct Processor {
             if (++cursor == delay.size())
                 cursor = 0;
             envelope = std::max({envelope * release, std::abs(x[0]), std::abs(x[1])});
-            const double reduction = 1 / std::max(1.0, envelope / 0.98);
+            const double reduction = 1 / std::max(1.0, envelope / Ceiling);
+            if (!dry)
+                deepest = std::min(deepest, reduction);
             wet_mix = std::clamp(wet_mix + (dry ? -step : step), 0.0, 1.0);
             for (int ch = 0; ch < 2; ++ch) {
                 const double input = ch ? right : left;
@@ -105,8 +151,11 @@ struct Processor {
                 maximum[ch] = std::max(maximum[ch], std::abs(output));
             }
         }
+        publish_reduction(float(deepest));
         publish_peak(0, maximum[0]);
         publish_peak(1, maximum[1]);
+        publish_peak(2, received[0]);
+        publish_peak(3, received[1]);
     }
 };
 LV2_Handle create(const LV2_Descriptor *, double rate, const char *, const LV2_Feature *const *) {
@@ -134,6 +183,12 @@ const LV2_Descriptor descriptor = {"https://www.ttox.tech/sonix/stereo",
 } // namespace
 extern "C" float sonix_read_peak(unsigned channel) {
     return channel < 2 ? peaks[channel].exchange(0.0f, std::memory_order_relaxed) : 0.0f;
+}
+extern "C" float sonix_read_input_peak(unsigned channel) {
+    return channel < 2 ? peaks[channel + 2].exchange(0.0f, std::memory_order_relaxed) : 0.0f;
+}
+extern "C" float sonix_read_reduction_db() {
+    return -20.0f * std::log10(reduction_floor.exchange(1.0f, std::memory_order_relaxed));
 }
 LV2_SYMBOL_EXPORT const LV2_Descriptor *lv2_descriptor(uint32_t i) {
     return i == 0 ? &descriptor : nullptr;

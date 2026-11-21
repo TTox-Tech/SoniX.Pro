@@ -33,7 +33,11 @@ fixtures:
 	cd build/fixtures && sha256sum --quiet -c ../../tests/fixtures.sha256
 
 .PHONY: check
-check: all
+build/sonix-render: tests/render.cpp native/processor.cpp
+	mkdir -p build
+	$(CXX) -std=c++17 -O2 -Wall tests/render.cpp native/processor.cpp -o $@ $(shell pkg-config --cflags lv2)
+
+check: all build/sonix-render
 	python3 -m unittest discover -s tests -p 'test_*.py'
 	$(CXX) -std=c++17 -O2 -Wall tests/processor_test.cpp native/processor.cpp -o build/processor-test $(shell pkg-config --cflags lv2)
 	build/processor-test

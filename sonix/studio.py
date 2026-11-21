@@ -1,7 +1,5 @@
 """Linux desktop playback studio. GTK stays on the UI thread."""
 from concurrent.futures import ThreadPoolExecutor
-import ctypes
-import math
 import signal
 import sys
 
@@ -9,6 +7,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gio, GLib, Gtk
 
+from .meter import FLOOR, Meters, text
 from .profiles import EFFECTS, FACTORY, FREQUENCIES, LABELS, LIMITS, preset_dir, read_preset, save_preset
 from .session import BUILD, Session, command, devices, recover
 
@@ -129,14 +128,12 @@ class Studio(Gtk.ApplicationWindow):
 
     def read_levels(self):
         if self.active and self.meter_library is None:
-            self.meter_library = ctypes.CDLL(str(BUILD / "lv2" / "sonix.lv2" / "stereo.so"))
-            self.meter_library.sonix_read_peak.argtypes = [ctypes.c_uint]
-            self.meter_library.sonix_read_peak.restype = ctypes.c_float
+            self.meter_library = Meters(BUILD / "lv2" / "sonix.lv2" / "stereo.so")
         for channel, (meter, label) in enumerate(self.meters):
-            peak = self.meter_library.sonix_read_peak(channel) if self.meter_library else 0
-            db = 20 * math.log10(peak) if peak > 0 and self.active else float("-inf")
-            meter.set_value(max(0, min(60, db + 60)))
-            label.set_text(f"{db:.1f} dBFS" if db > -60 else "−∞ dBFS")
+            db = self.meter_library.output(channel) if self.meter_library else float("-inf")
+            db = db if self.active else float("-inf")
+            meter.set_value(max(0, min(60, db - FLOOR)))
+            label.set_text(text(db))
         return True
 
     def availability(self):

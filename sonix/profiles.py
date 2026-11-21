@@ -32,6 +32,10 @@ def validate(values):
 def preset_dir():
     return Path(os.getenv("XDG_CONFIG_HOME") or Path.home() / ".config") / "sonix-pro" / "presets"
 
+
+def preset_path(name):
+    return preset_dir() / (name + ".json")
+
 def number(value, what):
     if type(value) not in (float, int) or not math.isfinite(value):
         raise ValueError(f"{what} must be a finite number.")
@@ -147,7 +151,7 @@ def write_atomically(dest, document, replace=False):
 def save_preset(name, values, replace=False):
     """Save values as a named user preset. An existing preset is replaced only when asked."""
     name = check_name(name)
-    write_atomically(preset_dir() / (name + ".json"), encode(values, name), replace)
+    write_atomically(preset_path(name), encode(values, name), replace)
     return name
 
 
@@ -179,7 +183,7 @@ def import_preset(path):
         base = "Imported preset"
     for number in range(1, 1000):
         name = base if number == 1 else f"{base} {number}"
-        if name in FACTORY or (preset_dir() / (name + ".json")).exists():
+        if name in FACTORY or preset_path(name).exists():
             continue
         try:
             return save_preset(name, values)

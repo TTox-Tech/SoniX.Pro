@@ -231,6 +231,32 @@ def rollback():
         unload(spare)
 
 
+def disable():
+    spare = sink("spare", "Spare")
+    playing = Player()
+    try:
+        session = CopySession()
+        session.open("speakers", FLAT)
+        until(lambda: streams() == [session.name])
+        session.close()
+        session.close()
+        until(lambda: owned() == [] and default() == "speakers" and streams() == ["speakers"])
+        assert near(peaks("speakers"), Player.PEAKS)
+        check("S02.07 disabling twice releases the route and returns the stream to the speakers")
+
+        session = CopySession()
+        session.open("speakers", FLAT)
+        command("pactl", "set-default-sink", "spare")  # the listener picks another output
+        session.close()
+        session.close()
+        until(lambda: owned() == [] and default() == "spare")
+        check("S02.07 disabling keeps an output the listener chose while enhancement was on")
+    finally:
+        command("pactl", "set-default-sink", "speakers")
+        playing.stop()
+        unload(spare)
+
+
 WORKER = """
 import os, sys, time
 sys.path.insert(0, "tests")
@@ -290,6 +316,7 @@ def run():
     new_streams()
     moving_streams()
     rollback()
+    disable()
     lifetime()
 
 

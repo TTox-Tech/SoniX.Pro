@@ -42,6 +42,10 @@ enum Port {
     EqStart
 };
 
+// Decaying filter and echo states would otherwise sink into subnormal numbers after
+// playback stops, which the CPU handles many times slower. Anything this small is silence.
+inline double flush(double x) { return std::abs(x) < 1e-20 ? 0.0 : x; }
+
 struct Peak {
     double a1 = 0, a2 = 0, b0 = 1, b1 = 0, b2 = 0;
     std::array<double, 2> z1{}, z2{};
@@ -60,8 +64,8 @@ struct Peak {
     }
     double sample(int ch, double x) {
         const double y = b0 * x + z1[ch];
-        z1[ch] = b1 * x - a1 * y + z2[ch];
-        z2[ch] = b2 * x - a2 * y;
+        z1[ch] = flush(b1 * x - a1 * y + z2[ch]);
+        z2[ch] = flush(b2 * x - a2 * y);
         return y;
     }
 };
@@ -134,12 +138,12 @@ struct Processor {
             x[1] = mid - side;
             const auto tail = delay[cursor];
             for (int ch = 0; ch < 2; ++ch) {
-                delay[cursor][ch] = x[ch] + 0.24 * tail[1 - ch];
+                delay[cursor][ch] = float(flush(x[ch] + 0.24 * tail[1 - ch]));
                 x[ch] = (x[ch] + wet * tail[1 - ch]) * master * drive;
             }
             if (++cursor == delay.size())
                 cursor = 0;
-            envelope = std::max({envelope * release, std::abs(x[0]), std::abs(x[1])});
+            envelope = flush(std::max({envelope * release, std::abs(x[0]), std::abs(x[1])}));
             const double reduction = 1 / std::max(1.0, envelope / Ceiling);
             if (!dry)
                 deepest = std::min(deepest, reduction);

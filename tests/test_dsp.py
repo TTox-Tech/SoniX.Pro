@@ -140,6 +140,18 @@ class StereoBlockTest(unittest.TestCase):
                 measured = db(amplitude(out[segment], hz, rate) / amplitude(tone[segment], hz, rate))
                 self.assertAlmostEqual(response_db(gains, hz, rate), measured, delta=0.25, msg=(rate, hz))
 
+    def test_silence_after_playback_costs_no_more_than_silence(self):
+        # Filter and echo states must not decay into slow subnormal numbers once audio stops.
+        import time
+        rate = 48000
+        tone = fixtures.tone(1000, -6, 1, rate) + [0.0] * (rate * 20)
+        timings = {}
+        for name, signal in (("after", tone), ("quiet", [0.0] * len(tone))):
+            start = time.monotonic()
+            render(signal, signal, rate, "EQ0=6", "Bass=5", "Ambience=5")
+            timings[name] = time.monotonic() - start
+        self.assertLess(timings["after"], 1.8 * timings["quiet"], timings)
+
 
 class MeterLibraryTest(unittest.TestCase):
     LIBRARY = RENDER.parent / "lv2" / "sonix.lv2" / "stereo.so"

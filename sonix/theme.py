@@ -8,19 +8,19 @@ PALETTES = {
         "chassis": "#0d0f11", "module": "#121518", "well": "#0a0c0e", "line": "#1d2125",
         "text": "#e6e8eb", "dim": "#8d939b", "faint": "#555b63", "cap": "#2a2f35",
         "accent": "#62d6ee", "caution": "#f0a73a", "clip": "#ff5a4a",
-        "tip": "#e9ecef", "tip_text": "#111417", "focus": "#62d6ee",
+        "tip": "#e9ecef", "tip_text": "#111417", "focus": "#62d6ee", "trough": "#060708",
     },
     "light": {
         "chassis": "#e4e7ea", "module": "#f3f5f7", "well": "#ffffff", "line": "#cdd2d7",
         "text": "#15181b", "dim": "#4d545c", "faint": "#7d848c", "cap": "#d5dade",
         "accent": "#1c8da6", "caution": "#a65f00", "clip": "#c8281c",
-        "tip": "#1b1f23", "tip_text": "#f3f5f7", "focus": "#1c8da6",
+        "tip": "#1b1f23", "tip_text": "#f3f5f7", "focus": "#1c8da6", "trough": "#b9c0c6",
     },
     "contrast": {
         "chassis": "#000000", "module": "#000000", "well": "#000000", "line": "#ffffff",
         "text": "#ffffff", "dim": "#ffffff", "faint": "#c8c8c8", "cap": "#3a3a3a",
         "accent": "#7fe6ff", "caution": "#ffc14d", "clip": "#ff7a6e",
-        "tip": "#ffffff", "tip_text": "#000000", "focus": "#ffff00",
+        "tip": "#ffffff", "tip_text": "#000000", "focus": "#ffff00", "trough": "#9a9a9a",
     },
 }
 
@@ -74,7 +74,7 @@ SHEET = """
 .sonix-studio .preset dropdown button, .sonix-studio .preset dropdown > button {{ background: none; border: none; box-shadow: none; }}
 .sonix-studio .edited {{ color: {accent}; }}
 
-.sonix-studio scale.fader trough {{ min-width: 3px; background: {well}; border-radius: 2px; border: none; }}
+.sonix-studio scale.fader trough {{ min-width: 3px; background: {trough}; border-radius: 2px; border: none; }}
 .sonix-studio scale.fader highlight {{ background: none; }}
 .sonix-studio scale.fader slider {{ min-width: 38px; min-height: 16px; margin: 0 -18px; border-radius: 4px;
     background: {cap}; border: 1px solid {line}; box-shadow: inset 0 -2px {accent}; }}

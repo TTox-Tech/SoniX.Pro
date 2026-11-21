@@ -22,7 +22,7 @@ The window has two scenes. **Routing** lists your stereo outputs. Choose one and
 
 **Sound** shows everything you shape at once. The equalizer draws its live response curve, computed with the processor's own filter, above ten vertical faders from 31 Hz to 16 kHz (±12 dB). Five knobs set Clarity, Ambience, Width, Dynamics and Bass from 0 to 10. The Output module holds the Master knob (−20 to +12 dB, digital gain that leaves the system volume alone) and the L/R meter, which reads the processor's actual output peaks in dBFS with peak hold and a CLIP latch. The enhanced path has a sample-peak ceiling of 0.98, held by a look-ahead limiter that lowers peaks smoothly over 1.5 ms instead of bending them, so the enhanced path plays 1.5 ms later than the original; bypass plays the original with no delay. Faders and knobs take drag, scroll, arrow keys (Shift for 0.1 steps), Home to reset and typed values; press **?** for every shortcut. The theme follows the desktop's dark, light or high-contrast setting. Named user presets are stored in `$XDG_CONFIG_HOME/sonix-pro/presets` (normally `~/.config/sonix-pro/presets`).
 
-For a desktop launcher, run `make install` (default prefix `~/.local`) and ensure its `bin` directory is on the desktop session PATH. To run from an existing build use `python3 -m sonix studio`.
+For a menu entry, run `make install` as your normal user (default prefix `~/.local`, no root needed) and make sure `~/.local/bin` is on the desktop session PATH. SoniX.Pro then appears in the application menu with its own icon; `make uninstall` removes it. To run from an existing build use `python3 -m sonix studio`.
 
 ## Audio verification
 

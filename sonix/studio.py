@@ -199,6 +199,9 @@ class Studio(Gtk.ApplicationWindow):
         self.audio = audio or backend()
         self.set_default_size(1280, 760)
         self.add_css_class("sonix-studio")
+        icons = Gtk.IconTheme.get_for_display(self.get_display())
+        icons.add_search_path(str(Path(__file__).resolve().parents[1] / "desktop"))  # running from source
+        self.set_icon_name("tech.ttox.SoniXPro")
         self.theme = Theme(self.get_display())
         self.session = self.audio.Session()
         self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="audio-control")

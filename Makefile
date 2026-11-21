@@ -17,9 +17,10 @@ run: all
 
 PREFIX ?= $(HOME)/.local
 APPDIR = $(DESTDIR)$(PREFIX)/lib/sonix-pro
-.PHONY: install
+ICONDIR = $(DESTDIR)$(PREFIX)/share/icons/hicolor/scalable/apps
+.PHONY: install uninstall
 install: all
-	install -d "$(APPDIR)/sonix" "$(APPDIR)/data/icons" "$(APPDIR)/build/lv2/sonix.lv2" "$(DESTDIR)$(PREFIX)/bin" "$(DESTDIR)$(PREFIX)/share/applications"
+	install -d "$(APPDIR)/sonix" "$(APPDIR)/data/icons" "$(APPDIR)/build/lv2/sonix.lv2" "$(DESTDIR)$(PREFIX)/bin" "$(DESTDIR)$(PREFIX)/share/applications" "$(ICONDIR)"
 	install -m 644 sonix/*.py "$(APPDIR)/sonix"
 	install -m 644 data/icons/*.svg "$(APPDIR)/data/icons"
 	install -m 755 build/session.so "$(APPDIR)/build"
@@ -27,6 +28,12 @@ install: all
 	install -m 644 $(BUNDLE)/*.ttl "$(APPDIR)/build/lv2/sonix.lv2"
 	install -m 755 desktop/sonix-pro "$(DESTDIR)$(PREFIX)/bin"
 	install -m 644 desktop/tech.ttox.SoniXPro.desktop "$(DESTDIR)$(PREFIX)/share/applications"
+	install -m 644 desktop/tech.ttox.SoniXPro.svg "$(ICONDIR)"
+	-[ -n "$(DESTDIR)" ] || gtk4-update-icon-cache -q -t -f "$(PREFIX)/share/icons/hicolor" 2>/dev/null
+	-[ -n "$(DESTDIR)" ] || update-desktop-database -q "$(PREFIX)/share/applications" 2>/dev/null
+uninstall:
+	rm -rf "$(APPDIR)"
+	rm -f "$(DESTDIR)$(PREFIX)/bin/sonix-pro" "$(DESTDIR)$(PREFIX)/share/applications/tech.ttox.SoniXPro.desktop" "$(ICONDIR)/tech.ttox.SoniXPro.svg"
 
 .PHONY: fixtures
 fixtures:
@@ -43,5 +50,6 @@ check: all build/sonix-render
 	$(CXX) -std=c++17 -O2 -Wall tests/processor_test.cpp native/processor.cpp -o build/processor-test $(shell pkg-config --cflags lv2)
 	build/processor-test
 	bash tests/console-session.sh
+	bash tests/install-check.sh
 	bash tests/routing-session.sh
 	bash tests/studio-session.sh

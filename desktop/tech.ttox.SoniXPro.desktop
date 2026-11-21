@@ -1,9 +1,12 @@
 [Desktop Entry]
 Type=Application
 Name=SoniX.Pro
-GenericName=Stereo audio enhancer
-Comment=Adjust playback effects and equalizer settings
+GenericName=Audio Enhancer
+Comment=Shape your system sound with an equalizer, effects and a clean limiter
 Exec=sonix-pro
-Icon=audio-volume-high
+Icon=tech.ttox.SoniXPro
 Terminal=false
+StartupNotify=true
+StartupWMClass=tech.ttox.SoniXPro
 Categories=AudioVideo;Audio;Mixer;
+Keywords=equalizer;EQ;sound;audio;enhancer;bass;PipeWire;

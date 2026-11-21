@@ -26,6 +26,18 @@ class StereoBlockTest(unittest.TestCase):
                     change = db(amplitude(out[segment], 1000, rate) / amplitude(source[segment], 1000, rate))
                     self.assertAlmostEqual(change, gain, delta=0.01, msg=(rate, gain))
 
+    def test_each_equalizer_band_meets_the_centre_tolerance(self):
+        for rate in fixtures.RATES:
+            left, right = fixtures.fixtures(rate)["band-steps"]
+            step = round(fixtures.BAND_SECONDS * rate)
+            for band, hz in enumerate(fixtures.BANDS):
+                segment = slice(band * step + step // 2, (band + 1) * step - step // 8)
+                for gain in (3, -3, 12, -12):
+                    out_l, out_r, _ = render(left, right, rate, f"EQ{band}={gain}")
+                    for source, out in ((left, out_l), (right, out_r)):
+                        change = db(amplitude(out[segment], hz, rate) / amplitude(source[segment], hz, rate))
+                        self.assertAlmostEqual(change, gain, delta=0.25, msg=(rate, hz, gain, change))
+
 
 if __name__ == "__main__":
     unittest.main()

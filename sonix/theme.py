@@ -30,12 +30,10 @@ SHEET = """
 .sonix-studio .wordmark {{ font-size: 19px; letter-spacing: 7px; font-weight: 300; color: {text}; }}
 .sonix-studio .module {{ background: {module}; border-radius: 14px; border: 1px solid {line}; padding: 10px 16px; }}
 .sonix-studio .module-title {{ color: {dim}; font-size: 13px; }}
-.sonix-studio .num {{ font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; }}
 .sonix-studio .dim {{ color: {dim}; }}
 .sonix-studio .faint {{ color: {faint}; }}
 .sonix-studio .live {{ color: {accent}; }}
 .sonix-studio .caution {{ color: {caution}; }}
-.sonix-studio .clip {{ color: {clip}; font-weight: bold; }}
 .sonix-studio .readout {{ font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; font-size: 12px; }}
 .sonix-studio .knob-name {{ font-weight: 600; color: {text}; }}
 .sonix-studio .status {{ padding: 8px 24px 12px 24px; font-size: 11px; color: {dim}; }}
@@ -53,9 +51,6 @@ SHEET = """
 .sonix-studio button.power {{ min-width: 38px; min-height: 38px; border-radius: 19px; padding: 0;
     background: {well}; border: 2px solid {line}; color: {dim}; box-shadow: none; }}
 .sonix-studio button.power.on {{ border-color: {accent}; color: {accent}; }}
-.sonix-studio button.text {{ border-radius: 9px; padding: 4px 12px; background: {module};
-    border: 1px solid {line}; color: {dim}; box-shadow: none; }}
-.sonix-studio button.text:hover {{ color: {text}; }}
 
 .sonix-studio .scenes {{ background: {well}; border-radius: 11px; padding: 3px; border: 1px solid {line}; }}
 .sonix-studio .scenes button {{ background: none; border: none; box-shadow: none; color: {faint};
@@ -65,10 +60,6 @@ SHEET = """
 .sonix-studio menubutton > button {{ background: none; border: none; box-shadow: none; color: {dim};
     min-width: 26px; min-height: 34px; padding: 0; }}
 .sonix-studio .preset dropdown label {{ color: {text}; }}
-.sonix-studio stackswitcher {{ background: {well}; border-radius: 11px; padding: 3px; border: 1px solid {line}; }}
-.sonix-studio stackswitcher button {{ background: none; border: none; box-shadow: none; color: {faint};
-    padding: 5px 18px; border-radius: 8px; }}
-.sonix-studio stackswitcher button:checked {{ background: {module}; color: {text}; }}
 
 .sonix-studio .preset {{ background: {well}; border-radius: 9px; border: 1px solid {line}; padding: 0 10px; }}
 .sonix-studio .preset dropdown button, .sonix-studio .preset dropdown > button {{ background: none; border: none; box-shadow: none; }}

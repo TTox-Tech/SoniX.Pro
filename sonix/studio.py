@@ -14,8 +14,8 @@ from gi.repository import Gdk, Gio, GLib, Gtk
 from .meter import FLOOR, Meters, text
 from .probe import server_info
 from .profiles import (EFFECTS, FACTORY, FREQUENCIES, LIMITS, PresetExists, bind_output, export_preset, import_preset,
-                       output_presets, preset_dir, upgrade_presets,
-                       read_preset, save_preset)
+                       output_presets, preset_dir, preset_path, read_preset, save_preset,
+                       upgrade_presets)
 from .session import BUILD, FOLLOW, PIN, Session, command, devices, recover
 from .theme import Theme
 from .widgets import Curve, Fader, Icon, KnobControl, Meter, icon_button, signed, spoken_db, tooltip
@@ -89,10 +89,6 @@ class OutputList(Gtk.Box):
 
     def get_active_id(self):
         return next((n for n, (_, radio, _) in self.rows.items() if radio.get_active()), None)
-
-    def get_active_text(self):
-        name = self.get_active_id()
-        return self.label(name) if name else ""
 
     def label(self, name):
         row = self.rows.get(name)
@@ -318,10 +314,10 @@ class Studio(Gtk.ApplicationWindow):
     def build_sound(self):
         eq = module("Equalizer", "wave")
         eq.head.append(Gtk.Box(hexpand=True))
+        bands = [self.sliders[f"EQ{i}"] for i in range(len(FREQUENCIES))]
         flat = icon_button("flat", "Flat", "Set every band to 0 dB.", size=14)
-        flat.connect("clicked", lambda *_: [self.sliders[f"EQ{i}"].set_value(0) for i in range(10)])
+        flat.connect("clicked", lambda *_: [band.set_value(0) for band in bands])
         eq.head.append(flat)
-        bands = [self.sliders[f"EQ{i}"] for i in range(10)]
         column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, hexpand=True)
         self.curve = Curve(bands, self.theme, knobs={key: self.sliders[key] for key in ("Bass", "Clarity")})
         column.append(self.curve)
@@ -488,7 +484,7 @@ class Studio(Gtk.ApplicationWindow):
         output = self.target()
         name = output_presets().get(output) if output else None
         if (not name or name == self.presets.get_active_id() or self.presets.edited.get_visible()
-                or (name not in FACTORY and not (preset_dir() / (name + ".json")).exists())):
+                or (name not in FACTORY and not preset_path(name).exists())):
             return
         self.presets.set_active_id(name)
 
@@ -707,7 +703,6 @@ class Studio(Gtk.ApplicationWindow):
             self.show_status()
 
         def failed(error):
-            self.active = bool(self.session.handle)
             self.failure = f"Could not turn on: {error}" if starting else str(error)
             self.show_status()
             self.discover()  # a rescan tells a missing server apart from a missing output
@@ -761,7 +756,7 @@ class Studio(Gtk.ApplicationWindow):
         if not name:
             return
         try:
-            values = FACTORY[name] if name in FACTORY else read_preset(preset_dir() / (name + ".json"))
+            values = FACTORY[name] if name in FACTORY else read_preset(preset_path(name))
         except (OSError, ValueError) as error:
             self.show_status(f"Preset load failed · {error}")
             return

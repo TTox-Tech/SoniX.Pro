@@ -8,7 +8,7 @@ import subprocess
 import time
 from uuid import uuid4
 
-from .profiles import validate
+from .profiles import validate, write_atomically
 
 BUILD = Path(__file__).resolve().parents[1] / "build"
 PREFIX = "sonix_pro_"
@@ -66,7 +66,7 @@ def recover():
     if any(s["name"] == owned for s in present):
         return False  # still running in another process
     restored = False
-    if owned.startswith(PREFIX) and configured_default() == owned and previous in devices():
+    if owned.startswith(PREFIX) and configured_default() == owned and previous in eligible(present):
         command("pactl", "set-default-sink", previous)
         restored = True
     path.unlink(missing_ok=True)
@@ -200,11 +200,7 @@ class Session:
 
     def remember(self):
         """Record the owned sink and the default to restore if this process dies."""
-        path = state_file()
-        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        stage = path.with_suffix(".tmp")
-        stage.write_text(json.dumps({"sink": self.name, "previous": self.previous}))
-        os.replace(stage, path)
+        write_atomically(state_file(), {"sink": self.name, "previous": self.previous}, replace=True)
 
     def checkpoint(self, step):
         """Mark a completed activation step. Tests override this to inject failures."""

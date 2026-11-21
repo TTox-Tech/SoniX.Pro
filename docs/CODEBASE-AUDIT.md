@@ -176,4 +176,31 @@ build/probe-reference bin/x64/Factsoft/1.fac
 
 **Coverage boundary.** The source atlas covers every tracked entry in the stated scopes. Manual semantic review concentrated on the paths and files cited here. Compiled drivers and installers were inventoried without binary analysis. A Windows device run, hardware latency measurement, listening comparison, production GUI accessibility run and Qubes/Kali/Parrot/Ubuntu qualification remain open. This audit establishes a reproducible baseline for those reviews.
 
+## 9. Lean-code review of the SoniX.Pro source (21 November 2026)
+
+Rule: use what the code and its dependencies already provide; add new code only when nothing existing does the job. Scope: `sonix/`, `native/`, `tests/`, `Makefile`. Baseline and result in the cloud are identical: 49 unit tests, `processor-test`, 99 scripted checks (console, install, routing). `tests/studio-session.sh` needs the CachyOS rig before and after.
+
+**Changed (no behaviour change):**
+
+| Where | Before | Now |
+|---|---|---|
+| `session.py` `remember()` | Hand-written temporary file and rename, without fsync | `profiles.write_atomically`, the same atomic, fsynced write that presets use |
+| `session.py` `recover()` | Listed the sinks twice per call (`pactl` run twice) | Reuses the list it already has |
+| `profiles.py`, `studio.py` | `preset_dir() / (name + ".json")` written out in four places | `preset_path(name)` |
+| `widgets.py` | `nudge(a, round(v * 10) / 10)` in five places; three copies of the meter's text drawing | `snap()` and `Meter.label()` |
+| `widgets.py` `Readout` | Typing `inf` raised `OverflowError` in the GTK callback | Rejected like any other non-number |
+| `studio.py` | Unused `OutputList.get_active_text`; Power failure path set `active` twice; Flat rebuilt the band list | Removed; set once in `job()`; reuses `bands` |
+| `theme.py` | Style rules for widgets the window never creates (`stackswitcher`, `button.text`, `.num`, `.clip`) | Removed |
+
+**Found, not changed (needs an owner decision or belongs to a planned row):**
+
+| Finding | Why it is left | Suggested home |
+|---|---|---|
+| The CLI `render`/`live` modes use FFmpeg filters and their own four presets, a second sound engine beside the LV2 processor and its factory presets | Merging them changes what the CLI produces | Owner decision; if approved, `render` can call `build/sonix-render` with the factory presets |
+| DSP constants exist in both C++ and Python: Q 1.35, band centres, Bass 95 Hz × 0.85, Clarity 3400 Hz × 0.7, the 0.46 × rate clamp | `test_dsp` compares the Python response with the rendered output within 0.25 dB, so drift fails `make check` | S07.01–S07.02, which retune these controls |
+| `reconcile()` runs `pactl` and `pw-dump` up to four times every 2 s | Efficiency only, and routing is gate-verified | S08 diagnostics and performance |
+| The save dialog uses `Gtk.Dialog`, deprecated since GTK 4.10 | Works today; replacing it is GUI work | Next GUI row |
+| No CI workflow; `make check` runs only by hand | Adding one is new scope | Owner decision |
+| One stale remote branch whose name breaks the naming rule, and four screenshots in `docs/images` (`console-*.png`) whose embedded content-credentials metadata names a tool | Deleting a branch or editing credentials metadata is the owner's call | Owner decision |
+
 **TTox.Tech** · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)

@@ -115,6 +115,11 @@ def nudge(adjustment, value):
     adjustment.set_value(min(adjustment.get_upper(), max(adjustment.get_lower(), value)))
 
 
+def snap(adjustment, value):
+    """Nudge to the nearest tenth, the resolution of every readout."""
+    nudge(adjustment, round(value * 10) / 10)
+
+
 def keys(widget, adjustment, origin, step=0.5, fine=0.1, page=3.0):
     """Arrow keys move by step (fine with Shift), Page Up/Down by page and Home resets."""
     controller = Gtk.EventControllerKey()
@@ -125,7 +130,7 @@ def keys(widget, adjustment, origin, step=0.5, fine=0.1, page=3.0):
         name = Gtk.accelerator_name(keyval, 0)
         if name in names:
             amount = fine if state & 1 else step  # GDK_SHIFT_MASK
-            nudge(adjustment, round((adjustment.get_value() + names[name] * amount) * 10) / 10)
+            snap(adjustment, adjustment.get_value() + names[name] * amount)
         elif name in ("Page_Up", "Page_Down"):
             nudge(adjustment, adjustment.get_value() + (page if name == "Page_Up" else -page))
         elif name in ("Home", "KP_Home"):
@@ -161,8 +166,8 @@ class Readout(Gtk.EditableLabel):
             return
         typed = self.get_text().replace("−", "-").replace("dB", "").strip()
         try:
-            nudge(self.adjustment, round(float(typed) * 10) / 10)
-        except ValueError:
+            snap(self.adjustment, float(typed))
+        except (ValueError, OverflowError):  # not a number, or "inf"
             pass
         self.show()
 
@@ -234,14 +239,14 @@ class Knob(Gtk.Widget):
     def drag(self, gesture, _, dy):
         fine = gesture.get_current_event_state() & 1  # GDK_SHIFT_MASK
         span = self.adjustment.get_upper() - self.adjustment.get_lower()
-        nudge(self.adjustment, round((self.start - dy * span / (1200 if fine else 200)) * 10) / 10)
+        snap(self.adjustment, self.start - dy * span / (1200 if fine else 200))
 
     def clicked(self, gesture, presses, *_):
         if presses == 2:
             self.adjustment.set_value(self.origin)
 
     def scrolled(self, _, __, dy):
-        nudge(self.adjustment, round((self.adjustment.get_value() - dy * 0.5) * 10) / 10)
+        snap(self.adjustment, self.adjustment.get_value() - dy * 0.5)
         return True
 
     def fraction(self, value):
@@ -333,7 +338,7 @@ class Curve(Gtk.Widget):
     def move(self, _, __, dy):
         if self.band is not None:
             per_db = self.get_height() * 0.88 / (2 * self.RANGE)
-            nudge(self.adjustments[self.band], round((self.origin - dy / per_db) * 10) / 10)
+            snap(self.adjustments[self.band], self.origin - dy / per_db)
 
     def do_snapshot(self, snapshot):
         w, h = self.get_width(), self.get_height()
@@ -400,6 +405,13 @@ class Meter(Gtk.Widget):
     def y(self, db, top, height):
         return top + height * min(1.0, max(0.0, -db / -FLOOR))
 
+    def label(self, snapshot, layout, text, x, y, colour):
+        layout.set_text(text)
+        snapshot.save()
+        snapshot.translate(point(x, y))
+        snapshot.append_layout(layout, self.theme.rgba(colour))
+        snapshot.restore()
+
     def do_snapshot(self, snapshot):
         w, h = self.get_width(), self.get_height()
         top, bottom = 22, 18
@@ -408,11 +420,7 @@ class Meter(Gtk.Widget):
         left = min(w - 2 * bar - gap - 4, 34)
         layout = self.create_pango_layout("")
         for db in self.MARKS:
-            layout.set_text(f"{db}")
-            snapshot.save()
-            snapshot.translate(point(left - 30, self.y(db, top, height) - 7))
-            snapshot.append_layout(layout, self.theme.rgba("faint"))
-            snapshot.restore()
+            self.label(snapshot, layout, f"{db}", left - 30, self.y(db, top, height) - 7, "faint")
         for i, meter in enumerate(self.channels):
             x = left + i * (bar + gap)
             snapshot.append_color(self.theme.rgba("well"), rect(x, top, bar, height))
@@ -424,14 +432,6 @@ class Meter(Gtk.Widget):
                     snapshot.append_color(self.theme.rgba("caution"), rect(x, y, bar, caution - y))
             if meter.hold > FLOOR:
                 snapshot.append_color(self.theme.rgba("text"), rect(x, self.y(meter.hold, top, height) - 1, bar, 2))
-            layout.set_text("LR"[i])
-            snapshot.save()
-            snapshot.translate(point(x + 2, h - 15))
-            snapshot.append_layout(layout, self.theme.rgba("dim"))
-            snapshot.restore()
+            self.label(snapshot, layout, "LR"[i], x + 2, h - 15, "dim")
         if any(m.clipped for m in self.channels):
-            layout.set_text("CLIP")
-            snapshot.save()
-            snapshot.translate(point(left - 4, 0))
-            snapshot.append_layout(layout, self.theme.rgba("clip"))
-            snapshot.restore()
+            self.label(snapshot, layout, "CLIP", left - 4, 0, "clip")

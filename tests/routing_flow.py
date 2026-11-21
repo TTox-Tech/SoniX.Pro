@@ -376,6 +376,48 @@ def stale():
         unload(spare)
 
 
+def restart_stack():
+    """Stop this test's private audio server and start it again. Only the recorded PIDs are touched."""
+    stack = os.environ["SONIX_TEST_STACK"]
+    for pid in map(int, open(stack).read().split()):
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+    until(lambda: subprocess.run(["pactl", "info"], capture_output=True).returncode != 0)
+    logs = os.environ["XDG_RUNTIME_DIR"]
+    server = subprocess.Popen(["pipewire"], stdout=open(f"{logs}/pipewire.log", "a"), stderr=subprocess.STDOUT)
+    pulse = subprocess.Popen(["pipewire-pulse"], stdout=open(f"{logs}/pulse.log", "a"), stderr=subprocess.STDOUT)
+    manager = subprocess.Popen(["wireplumber", *os.environ.get("SONIX_TEST_POLICY", "").split()],
+                               stdout=open(f"{logs}/policy.log", "a"), stderr=subprocess.STDOUT)
+    open(stack, "w").write(f"{manager.pid} {pulse.pid} {server.pid}")
+    until(lambda: subprocess.run(["pactl", "info"], capture_output=True).returncode == 0)
+
+
+def restart():
+    session = CopySession()
+    try:
+        session.open("speakers", FLAT)
+        restart_stack()
+        assert session.reconcile() == "waiting"  # the output is not back yet
+        sink("speakers", "Speakers")
+        states = []
+        until(lambda: states.append(session.reconcile()) or states[-1] == "active", seconds=10)
+        assert "rebuilt" in states, states
+        assert default() == session.name
+        player = Player()
+        try:
+            until(lambda: streams() == [session.name])
+            assert near(peaks("speakers"), Player.PEAKS)
+        finally:
+            player.stop()
+        session.close()
+        until(lambda: owned() == [] and default() == "speakers")
+        check("S03.06 after an audio server restart the route is rebuilt on the same output")
+    finally:
+        session.close()
+
+
 WORKER = """
 import os, sys, time
 sys.path.insert(0, "tests")
@@ -441,6 +483,7 @@ def run():
     unrelated()
     lifetime()
     stale()
+    restart()
 
 
 if __name__ == "__main__":

@@ -88,6 +88,7 @@ class Session:
         self.policy = PIN
         self.values = None
         self.dry = False
+        self.wanted = False  # the listener asked for the route, whether or not it exists now
 
     def graph(self, values, dry=False):
         """Return the filter graph that processes the owned route."""
@@ -149,9 +150,13 @@ class Session:
             raise RuntimeError("Another SoniX.Pro route is active.")
         self.policy, self.values, self.dry = policy, dict(values), False
         self.start(target)
+        self.wanted = True
 
-    def start(self, target):
-        """Create the filter for `target`, wait for both channels and take the default output."""
+    def start(self, target, rollback=True):
+        """Create the filter for `target`, wait for both channels and take the default output.
+
+        On failure the filter is released; with rollback the default output is returned too.
+        """
         self.target = target
         if self.library is None:
             os.environ["LV2_PATH"] = os.pathsep.join(filter(None, (str(BUILD / "lv2"), os.getenv("LV2_PATH"))))
@@ -187,7 +192,10 @@ class Session:
                 raise RuntimeError("The audio server did not accept SoniX.Pro as the default output.")
             self.remember()
         except BaseException:
-            self.close()
+            if rollback:
+                self.close()
+            else:
+                self.release()
             raise
 
     def remember(self):
@@ -202,25 +210,36 @@ class Session:
         """Mark a completed activation step. Tests override this to inject failures."""
 
     def reconcile(self):
-        """Bring the route in line with the policy. Returns off, active, waiting or moved.
+        """Bring the route in line with the policy. Returns off, active, waiting, moved or rebuilt.
 
         Call it periodically off the audio thread. In follow mode an explicit
         choice of another physical output in the system settings moves the
-        processed output there once and takes the default back.
+        processed output there once and takes the default back. After an audio
+        server restart the route is rebuilt on the same output when it returns.
         """
-        if not self.handle:
+        if not self.wanted:
             return "off"
-        if self.policy == FOLLOW:
-            chosen = command("pactl", "get-default-sink")
-            if chosen != self.name and chosen != self.target and chosen in devices():
-                self.previous = chosen
-                self.release()
-                self.start(chosen)
-                return "moved"
-        node, linked = self.graph_state()
-        if node == self.node and not linked:
-            self.link()  # a returning pinned output, or a stray link to remove
+        try:
+            if self.handle and self.graph_state()[0] is None:
+                self.release()  # the server restarted and took the filter with it
+            if not self.handle:
+                if self.target not in devices():
+                    return "waiting"
+                self.start(self.target, rollback=False)
+                return "rebuilt"
+            if self.policy == FOLLOW:
+                chosen = command("pactl", "get-default-sink")
+                if chosen != self.name and chosen != self.target and chosen in devices():
+                    self.previous = chosen
+                    self.release()
+                    self.start(chosen, rollback=False)
+                    return "moved"
             node, linked = self.graph_state()
+            if node == self.node and not linked:
+                self.link()  # a returning pinned output, or a stray link to remove
+                node, linked = self.graph_state()
+        except RuntimeError:
+            return "waiting"  # no server yet, or the output is not ready
         return "active" if node == self.node and linked else "waiting"
 
     def update(self, values, dry=False):
@@ -243,6 +262,7 @@ class Session:
             self.handle = self.node = None
 
     def close(self):
+        self.wanted = False
         if self.handle:
             try:
                 if command("pactl", "get-default-sink") == self.name and self.previous in devices():

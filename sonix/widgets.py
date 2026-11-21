@@ -301,12 +301,14 @@ class Curve(Gtk.Widget):
     __gtype_name__ = "SonixCurve"
     LOW, HIGH, RANGE = FREQUENCIES[0] / math.sqrt(2), FREQUENCIES[-1] * math.sqrt(2), 12.0
 
-    def __init__(self, adjustments, theme, rate=48000):
+    def __init__(self, adjustments, theme, rate=48000, knobs=None):
+        """`knobs` maps the Bass and Clarity keys to their adjustments, so the curve shows them too."""
         super().__init__(accessible_role=Gtk.AccessibleRole.IMG, hexpand=True)
         self.adjustments, self.theme, self.rate = adjustments, theme, rate
+        self.knobs = knobs or {}
         self.update_property([Gtk.AccessibleProperty.LABEL], ["Equalizer response"])
         self.set_size_request(400, 150)
-        for adjustment in adjustments:
+        for adjustment in (*adjustments, *self.knobs.values()):
             adjustment.connect("value-changed", lambda *_: self.queue_draw())
         drag = Gtk.GestureDrag()
         drag.connect("drag-begin", self.grab)
@@ -352,14 +354,15 @@ class Curve(Gtk.Widget):
         zero.line_to(w, self.y(0))
         snapshot.append_stroke(zero.to_path(), stroke(1), self.theme.rgba("faint", 0.6))
         gains = self.gains()
+        knobs = {key: a.get_value() for key, a in self.knobs.items()}
         line = Gsk.PathBuilder.new()
         for i in range(int(w) + 1):
             f = self.LOW * (self.HIGH / self.LOW) ** (i / max(w, 1))
-            db = max(-self.RANGE * 1.1, min(self.RANGE * 1.1, response_db(gains, f, self.rate)))
+            db = max(-self.RANGE * 1.1, min(self.RANGE * 1.1, response_db(gains, f, self.rate, knobs)))
             (line.move_to if i == 0 else line.line_to)(i, self.y(db))
         snapshot.append_stroke(line.to_path(), stroke(2), self.theme.rgba("accent"))
         for hz in FREQUENCIES:
-            x, y = self.x(hz), self.y(response_db(gains, hz, self.rate))
+            x, y = self.x(hz), self.y(response_db(gains, hz, self.rate, knobs))
             dot = Gsk.PathBuilder.new()
             dot.add_circle(point(x, y), 4.5)
             snapshot.append_fill(dot.to_path(), Gsk.FillRule.WINDING, self.theme.rgba("well"))

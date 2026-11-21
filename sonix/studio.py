@@ -307,7 +307,7 @@ class Studio(Gtk.ApplicationWindow):
         eq.head.append(flat)
         bands = [self.sliders[f"EQ{i}"] for i in range(10)]
         column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, hexpand=True)
-        self.curve = Curve(bands, self.theme)
+        self.curve = Curve(bands, self.theme, knobs={key: self.sliders[key] for key in ("Bass", "Clarity")})
         column.append(self.curve)
         row = Gtk.Box(homogeneous=True)
         self.faders = [Fader(a, hz) for a, hz in zip(bands, FREQUENCIES)]

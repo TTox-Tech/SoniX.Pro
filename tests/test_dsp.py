@@ -140,6 +140,17 @@ class StereoBlockTest(unittest.TestCase):
                 measured = db(amplitude(out[segment], hz, rate) / amplitude(tone[segment], hz, rate))
                 self.assertAlmostEqual(response_db(gains, hz, rate), measured, delta=0.25, msg=(rate, hz))
 
+    def test_drawn_response_includes_the_bass_and_clarity_knobs(self):
+        gains, knobs = (0, 0, 2, 0, 0, 0, -1, 0, 0, 0), {"Bass": 6, "Clarity": 4}
+        controls = [f"EQ{i}={g}" for i, g in enumerate(gains)] + [f"{k}={v}" for k, v in knobs.items()]
+        rate = 48000
+        for hz in (60, 95, 250, 1500, 3400, 6000):
+            tone = fixtures.tone(hz, fixtures.TONE_DB - 12, 0.5, rate)
+            out, _, _ = render(tone, tone, rate, *controls)
+            segment = slice(rate // 4, rate // 2 - rate // 20)
+            measured = db(amplitude(out[segment], hz, rate) / amplitude(tone[segment], hz, rate))
+            self.assertAlmostEqual(response_db(gains, hz, rate, knobs), measured, delta=0.25, msg=hz)
+
     def test_silence_after_playback_costs_no_more_than_silence(self):
         # Filter and echo states must not decay into slow subnormal numbers once audio stops.
         import time

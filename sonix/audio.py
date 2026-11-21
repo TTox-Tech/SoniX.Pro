@@ -1,4 +1,4 @@
-"""Shared effects and desktop audio transports."""
+"""Shared effects and the Linux live audio transport."""
 import shutil
 import subprocess
 import sys
@@ -46,27 +46,3 @@ def linux_live(ffmpeg, filters, output):
         if cleanup.returncode:
             print(f"sonix: could not remove virtual sink module {module}", file=sys.stderr)
 
-
-def windows_live(ffmpeg, filters, device):
-    ffplay = shutil.which("ffplay")
-    if ffplay is None:
-        raise RuntimeError("Windows live mode requires ffplay on PATH.")
-    capture = subprocess.Popen([
-        ffmpeg, "-nostdin", "-v", "error", "-f", "dshow", "-audio_buffer_size", "50",
-        "-i", f"audio={device}", "-af", filters, "-ar", "48000", "-ac", "2",
-        "-c:a", "pcm_s16le", "-f", "wav", "pipe:1",
-    ], stdout=subprocess.PIPE)
-    try:
-        with capture.stdout as audio:
-            subprocess.run([
-                ffplay, "-v", "error", "-nodisp", "-autoexit", "-i", "pipe:0",
-            ], stdin=audio, check=True)
-        status = capture.wait(timeout=3)
-        if status:
-            raise subprocess.CalledProcessError(status, capture.args)
-    except subprocess.TimeoutExpired as error:
-        raise RuntimeError("The playback process closed before capture stopped.") from error
-    finally:
-        if capture.poll() is None:
-            capture.kill()
-            capture.wait()

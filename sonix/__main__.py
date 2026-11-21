@@ -1,5 +1,6 @@
 """SoniX.Pro command line interface."""
 import argparse
+import json
 import math
 import platform
 from pathlib import Path
@@ -7,7 +8,7 @@ import shutil
 import subprocess
 import sys
 
-from .audio import PRESETS, effects, linux_live, windows_live
+from .audio import PRESETS, effects, linux_live
 
 
 def gain_value(text):
@@ -18,15 +19,18 @@ def gain_value(text):
 
 
 def main():
-    parser = argparse.ArgumentParser(prog="sonix", description="SoniX.Pro audio enhancer")
+    parser = argparse.ArgumentParser(
+        prog="sonix", description="SoniX.Pro audio enhancer for Linux desktops (PipeWire or PulseAudio)")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("studio", help="Open the native Linux desktop studio")
+    probe = commands.add_parser("probe", help="Report the audio session and studio support")
+    probe.add_argument("--json", action="store_true", help="Print the report as JSON")
     render = commands.add_parser("render", help="Apply effects and export a 24-bit WAV")
     render.add_argument("source", type=Path)
     render.add_argument("destination", type=Path)
-    live = commands.add_parser("live", help="Process desktop audio in real time")
-    live.add_argument("--sink", help="Linux playback sink name")
-    live.add_argument("--capture", help="Windows DirectShow virtual cable recording device")
+    live = commands.add_parser("live", help="Process Linux desktop audio in real time",
+                               description="Process Linux desktop audio in real time through a temporary sink.")
+    live.add_argument("--sink", help="Playback sink name from `pactl list short sinks`")
 
     for command in (render, live):
         command.add_argument("--preset", choices=PRESETS, default="neutral")
@@ -39,6 +43,11 @@ def main():
         except (ImportError, ValueError) as error:
             parser.error(f"GTK 4 and PyGObject are required: {error}")
         return run()
+    if args.command == "probe":
+        from .probe import probe as inspect, render
+        report = inspect()
+        print(json.dumps(report, indent=2) if args.json else render(report))
+        return 0 if report["supported"] else 1
     ffmpeg = shutil.which("ffmpeg")
     if ffmpeg is None:
         parser.error("FFmpeg must be installed and available on PATH.")
@@ -55,15 +64,9 @@ def main():
                 str(args.destination.resolve()),
             ], check=True)
         elif system == "Linux":
-            if args.capture:
-                parser.error("--capture is only supported on Windows.")
             linux_live(ffmpeg, filters, args.sink)
-        elif system == "Windows":
-            if args.sink or not args.capture:
-                parser.error("Windows live mode requires --capture and uses the default playback device.")
-            windows_live(ffmpeg, filters, args.capture)
         else:
-            parser.error(f"live mode is unavailable on {system}.")
+            parser.error(f"live mode requires Linux; this system is {system}.")
     except KeyboardInterrupt:
         return 130
     except subprocess.CalledProcessError as error:

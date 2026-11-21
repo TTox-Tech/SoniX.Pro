@@ -1,0 +1,44 @@
+[
+ {
+  "name": "dev",
+  "description": "Speakers",
+  "channel_map": "front-left,front-right",
+  "sample_specification": "float32le 2ch 48000Hz"
+ },
+ {
+  "name": "dev2",
+  "description": "Twin",
+  "channel_map": "front-left,front-right",
+  "sample_specification": "float32le 2ch 48000Hz"
+ },
+ {
+  "name": "dev3",
+  "description": "Twin",
+  "channel_map": "front-left,front-right",
+  "sample_specification": "float32le 2ch 48000Hz"
+ },
+ {
+  "name": "usb_left_copy",
+  "description": "USB Headphones",
+  "channel_map": "front-left,front-right",
+  "sample_specification": "float32le 2ch 48000Hz"
+ },
+ {
+  "name": "usb_right_copy",
+  "description": "USB Headphones",
+  "channel_map": "front-left,front-right",
+  "sample_specification": "float32le 2ch 48000Hz"
+ },
+ {
+  "name": "sonix_pro_0123",
+  "description": "SoniX.Pro",
+  "channel_map": "front-left,front-right",
+  "sample_specification": "float32le 2ch 48000Hz"
+ },
+ {
+  "name": "mono_out",
+  "description": "Mono",
+  "channel_map": "mono",
+  "sample_specification": "float32le 1ch 48000Hz"
+ }
+]

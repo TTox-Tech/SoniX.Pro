@@ -1,6 +1,6 @@
 # SoniX.Pro | Product requirements
 
-**Planning draft v1.0 · 20 November 2026**
+**Planning draft v1.1 · 21 November 2026** · v1.1 adds the approved requirements R15–R44
 **Product owner** — TTox.Tech · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)
 
 ## Product decision
@@ -42,9 +42,9 @@ The prototype left a virtual sink registered after forced termination. The refer
 | Gate | Included |
 |---|---|
 | CachyOS alpha | A normal desktop launcher, realtime stereo playback on PipeWire, one-click activation, follow/pin, bypass, basic EQ, preamp, limiter, meters, saved presets and recovery. |
-| Linux v1 | Qualified Debian-family builds and Qubes AppVM scope, per-device presets, accessible UI, local diagnostics, level-matched audition, original bass/clarity/dynamics controls, upgrade and uninstall evidence. Publish support by tested configuration. |
-| Advanced preview | Per-app bypass/presets followed by opt-in left/right EQ and headphone correction import. Ship each feature when its own tests pass. |
-| Later investigation | Standalone PulseAudio and ALSA-only backends, physical surround, IR convolution, synchronised multi-output, mic processing and multi-qube AudioVM routing each require separate feasibility work. Other operating systems fall outside the product scope. |
+| Linux v1 | Qualified Debian-family builds and Qubes AppVM scope, per-device presets, accessible UI, local diagnostics, level-matched audition, original bass/clarity/dynamics controls, upgrade and uninstall evidence. Publish support by tested configuration. v1.1 adds R15–R18, R21–R24 (cards), R28, R43 and R44. |
+| Advanced preview | Per-app bypass/presets followed by opt-in left/right EQ and headphone correction import. Ship each feature when its own tests pass. v1.1 adds the requirements marked Advanced under Approved additions. |
+| Later investigation | Standalone PulseAudio and ALSA-only backends, physical surround (IR convolution is now R34), synchronised multi-output, mic processing and multi-qube AudioVM routing each require separate feasibility work. Other operating systems fall outside the product scope. |
 
 The first backend targets a PipeWire session, with WirePlumber as the initial session manager. Pulse-compatible clients using PipeWire-Pulse belong in its test matrix. A standalone PulseAudio server is a separate backend target. The baseline is x86-64 desktop stereo at 44.1 and 48 kHz. A GUI opened on an unsupported session must describe the detected backend and leave playback working. [PipeWire filter-chain documentation](https://docs.pipewire.org/page_module_filter_chain.html)
 
@@ -66,6 +66,43 @@ The first backend targets a PipeWire session, with WirePlumber as the initial se
 | R12 | Qubes edition scope is playback inside one AppVM. Install dependencies in its template when applicable and store user state persistently in the AppVM. | Reboot the AppVM, reload its preset, and exercise a second qube playing unrelated audio. No microphone attachment, dom0 installation or cross-qube stream capture is needed. |
 | R13 | Advanced per-app policy lets a selected app bypass effects or choose a preset. Distinct simultaneous presets require independent processing paths. | Play a browser and a player together with distinct test tones. Only the intended stream changes. A call keeps its original capture source. Restart apps in reversed order and verify identity. |
 | R14 | Advanced independent L/R EQ and headphone correction import show the affected channel, format and required headroom before application. | Use different left/right tones and a known profile fixture. Response changes only on the intended channel. Preview, cancel and restore the prior profile. |
+
+## Approved additions R15–R44
+
+The owner approved these on 21 November 2026. The full contract and acceptance case for each are in the development plan ([R15–R24](DEVELOPMENT-PLAN.md#approved-requirements-r15r24), [R25–R44](DEVELOPMENT-PLAN.md#approved-requirements-r25r44)), and the method, cost and licensing notes are in the [feature research](research/FEATURE-RESEARCH.md). They are built bottom to top in the plan's [approved build order](DEVELOPMENT-PLAN.md#approved-build-order). Each keeps the R04, R05 and R09 safety rules. Each new processing stage is null-testable at its off position, reports its added latency and runs before the final limiter.
+
+| ID | Requirement | Target release |
+|---|---|---|
+| R15 | Opt-in background mode with a visible indicator and Quit | Linux v1 |
+| R16 | Opt-in restore of route, policy and preset on launch | Linux v1 |
+| R17 | Boost cap with headroom display, and an oversampled true-peak ceiling in dBTP | Linux v1 |
+| R18 | Momentary, short-term and integrated LUFS meter (BS.1770) | Linux v1 |
+| R19 | Layered presets: device, listening and live layers | Advanced |
+| R20 | AutoEQ parametric import as a device layer, plus an OPRA model list (CC BY-SA 4.0, attributed). AutoEq results are not bundled until their licence is confirmed. | Advanced |
+| R21 | Bluetooth profile and codec display, with a headset-profile warning | Linux v1 |
+| R22 | Optional tray mirroring essential actions | Linux v1 |
+| R23 | Opt-in global shortcuts through the desktop portal | Linux v1 |
+| R24 | Measurement cards with privacy exclusions, extended by sweep measurement | Linux v1 (cards), Advanced (sweeps) |
+| R25 | Opt-in linear-phase **music mode** for the EQ, with its latency shown | Advanced |
+| R26 | Dynamic EQ on up to four bands | Advanced |
+| R27 | Multiband dynamics (3–5 bands) | Advanced |
+| R28 | Opt-in loudness normalization with a silence gate, frozen during A/B | Linux v1 |
+| R29 | Harmonic (psychoacoustic) bass mode | Advanced |
+| R30 | Harmonic clarity mode with a measured THD ceiling | Advanced |
+| R31 | Split-band de-esser | Advanced |
+| R32 | Width with centred bass and a correlation meter | Advanced |
+| R33 | Opt-in headphone crossfeed per tagged output | Advanced |
+| R34 | User impulse-response convolution | Advanced |
+| R35 | Sink format and dither report; own dither only where PipeWire has none | Advanced |
+| R36 | Oversampled soft-clip saturation, off by default | Advanced |
+| R37 | Headphone virtual speakers (**investigation**; build after a recorded decision) | Investigation |
+| R38 | Speech and Night factory presets | Advanced |
+| R39 | Local-only spectral-balance assist (**investigation**; genre classification not planned) | Investigation |
+| R40 | Opt-in curated preset library, first-run guide and AUR release | Advanced |
+| R41 | Parametric EQ editor with up to 16 bands | Advanced |
+| R42 | Optional spectrum analyser and phase scope | Advanced |
+| R43 | Per-output listening-level guard in DSP | Linux v1 |
+| R44 | Latency and engine-load readout per stage | Linux v1 |
 
 ## Interaction and failure behaviour
 
@@ -90,11 +127,11 @@ These are design targets pending the first hardware baseline. Record the CPU mod
 
 | Gate | Method and target |
 |---|---|
-| Wired latency | Compare enhanced and direct impulse captures through the same wired route. Use 100 events at 48 kHz and report median/p95 added latency. Target p95 ≤20 ms. Report Bluetooth profile and its extra delay separately. |
+| Wired latency | Compare enhanced and direct impulse captures through the same wired route. Use 100 events at 48 kHz and report median/p95 added latency. Target p95 ≤20 ms. Report Bluetooth profile and its extra delay separately. **Exception:** opt-in modes that need more latency (R25 linear-phase music mode, long R34 impulse responses) are excluded from the default chain, show their latency, and are measured separately. |
 | Continuity | Run 30 minutes of stereo 48 kHz playback, including 100 EQ adjustments and ten unrelated hotplugs. Target zero additional xruns over the direct baseline and zero unexpected route changes. |
 | Recovery | Ten repeats each of Quit, forced exit, unplug/replug and suspend/resume. Target zero wrong-speaker leaks in pinned mode. Recover within 3 s of the target endpoint becoming available on the qualification rig. |
 | Resource use | Measure ten minutes of silence with the window hidden. Proposed target ≤1% of one reference CPU core averaged over the interval. Track memory across 100 reconnects and investigate sustained growth. |
-| DSP and presets | Compare dry/neutral fixtures, EQ frequency response, limiter ceiling and saved responses at 44.1/48 kHz. Report sample peaks against the configured ceiling in dBFS. Treat true-peak limiting as a separate future capability. |
+| DSP and presets | Compare dry/neutral fixtures, EQ frequency response, limiter ceiling and saved responses at 44.1/48 kHz. Report sample peaks against the configured ceiling in dBFS. True-peak limiting is R17: report true peaks in dBTP with at least 4× oversampling. |
 | Desktop usability | Complete launch→select→enable→change EQ→save→bypass→quit using keyboard and Orca. Check a scaled small screen and absence of a tray. Record blockers by control. |
 | Packaging | Qualify each distro independently. Block promotion for lost presets, wrong output, stuck silence after exit, uncontrolled volume change or required root privileges at runtime. |
 

@@ -1,8 +1,8 @@
 # SoniX.Pro | Feature and algorithm research
 
-**Research note v1.0 · 21 November 2026** · TTox.Tech · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)
+**Research note v1.2 · 21 November 2026** · the owner approved R15–R44 on this date; see the plan's approved build order · TTox.Tech · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)
 
-This note studies 32 candidate algorithms and features for SoniX.Pro. For each one it records what the feature is, how it is done well, its DSP and CPU cost, its risks, an objective test that can serve as a gate, the licensing of any data or code it would need, and where it fits in the [development plan](../DEVELOPMENT-PLAN.md). The plan turns the results into **proposed** requirements R25–R44 and a **proposed** Phase G (S17–S24). Nothing in this note is approved. The owner approves each requirement before it enters the [PRD](../PRD.md).
+This note studies 32 candidate algorithms and features for SoniX.Pro. For each one it records what the feature is, how it is done well, its DSP and CPU cost, its risks, an objective test that can serve as a gate, the licensing of any data or code it would need, and where it fits in the [development plan](../DEVELOPMENT-PLAN.md). The plan turns the results into requirements R25–R44 and Phase G (S17–S24). The owner approved them on 21 November 2026, with R37 and R39 as investigations, and they are now in the [PRD](../PRD.md). The method notes below remain the reference for each row.
 
 ## How to read this note
 
@@ -10,7 +10,7 @@ This note studies 32 candidate algorithms and features for SoniX.Pro. For each o
 
 **Cost figures.** Costs are order-of-magnitude estimates in multiply-adds per stereo second at 48 kHz, written as M/s (millions per second). One modern x86-64 core sustains several thousand M/s of scalar double work, so 1 % of a core is roughly 20–50 M/s. Each estimate must be replaced by a measurement from the per-stage profiler proposed in S17.03 before its gate is approved.
 
-**Competitor claims.** FxSound and EasyEffects cells were checked against public pages on 21 November 2026. The EasyEffects effect list comes from its README ([wwmm/easyeffects](https://github.com/wwmm/easyeffects), GPL-3.0-or-later). The FxSound website names only "an equalizer, effects, and presets" and does not list its effects ([fxsound.com](https://www.fxsound.com/guide)). Its effect names (Fidelity, Ambience, Surround, Dynamic Boost, Bass) come from the v2.0 audit of its open-source app and are marked *(audit)*. A claim marked **unverified** has not been checked against a pinned release and must not be quoted outside this repository.
+**Competitor claims.** FxSound and EasyEffects cells were checked against public pages on 21 November 2026. The EasyEffects effect list comes from its README ([wwmm/easyeffects](https://github.com/wwmm/easyeffects), GPL-3.0-or-later). The FxSound website names only "an equalizer, effects, and presets" and does not list its effects ([fxsound.com](https://www.fxsound.com/guide)). Its open-source app ([fxsound2/fxsound-app](https://github.com/fxsound2/fxsound-app), AGPL-3.0) does not list effects by name in its README either. The effect names used here (Fidelity, Ambience, Surround, Dynamic Boost, Bass) come from the v2.0 audit and are marked *(audit)*. A claim marked **unverified** has not been checked against a pinned release and must not be quoted outside this repository.
 
 **Licensing rule.** SoniX.Pro code is MIT. Prefer original implementations from published papers and standards. A library may be linked only if its licence is MIT, BSD, zlib, ISC or similarly permissive. GPL code (for example zita-convolver, Calf, LSP and EasyEffects) can be read as a reference for behaviour, but none of it may be copied or linked into the engine. Data sets carry their own licences, and those are listed per item.
 
@@ -75,7 +75,7 @@ Several ideas share infrastructure. Building it once, in S17, keeps each later r
 
 **What.** A limiter that measures the reconstructed analogue waveform, not just the samples. Inter-sample peaks can exceed 0 dBFS by up to about 3 dB on hot masters, and they then clip in the DAC's reconstruction filter.
 
-**Done well.** Detect peaks with the ITU-R BS.1770-4 Annex 2 method: 4× oversampling at 48 kHz (2× is enough at 96 kHz and above) through a 48-tap polyphase FIR. Keep the present look-ahead, hold and release envelope, and drive it from the oversampled peak. Apply gain at the base rate, so the audio itself is not resampled. Report the ceiling in dBTP, with a default of −1.0 dBTP. Offer a "safe" mode that also oversamples the gain stage, for extreme material.
+**Done well.** Detect peaks with the ITU-R BS.1770 Annex 2 method (current edition BS.1770-5, 11/2023): 4× oversampling at 48 kHz (2× is enough at 96 kHz and above) through a 48-tap polyphase FIR. Keep the present look-ahead, hold and release envelope, and drive it from the oversampled peak. Apply gain at the base rate, so the audio itself is not resampled. Report the ceiling in dBTP, with a default of −1.0 dBTP. Offer a "safe" mode that also oversamples the gain stage, for extreme material.
 
 **Cost.** Detection only is about 4 phases × 12 taps × 2 ch × 48 k ≈ 5 M/s, which is well under 1 % of a core. Added latency is the FIR group delay, about 24 taps at 4×, or 6 base frames, plus the present 71-frame look-ahead.
 
@@ -87,7 +87,7 @@ Several ideas share infrastructure. Building it once, in S17, keeps each later r
 
 **Compare.** FxSound: no true-peak limiter is stated on its site. EasyEffects: offers Limiter and Maximizer stages (from the LSP plugins, per its README). Whether those default to true-peak is **unverified**.
 
-**Plan.** This is already R17 and S14.02. S17.01 adds the shared oversampler first. Recommended as the first proposal to approve.
+**Plan.** This is already R17 and S14.02. S14.02 builds the 4× detector, and S17.01 generalises it for the non-linear stages.
 
 ### 2 · Linear-phase EQ mode — *Build later, R25*
 
@@ -169,7 +169,7 @@ Several ideas share infrastructure. Building it once, in S17, keeps each later r
 
 **Cost.** About 4 filters plus an oversampled non-linearity: roughly 10–20 M/s, under 1 % of a core. Latency is the oversampler's (a few frames).
 
-**Risks.** Harsh or "farty" bass from poor harmonic weighting. Patent history: the MaxxBass family dates from the late 1990s. US 5,930,373 was filed in 1997 and should have expired by now, but a **patent check is required** before release. The existing S07.01 Bass control is a shelf, and this would be an alternative mode, not a replacement.
+**Risks.** Harsh or "farty" bass from poor harmonic weighting. Patent history: US 5,930,373 (Waves, "Method and system for enhancing quality of sound signal", the residue-pitch bass method) was filed on 4 April 1997 and is listed by Google Patents as "Expired - Lifetime" since 4 April 2017 [R15]. Later patents in the same family still need a search before release. The existing S07.01 Bass control is a shelf, and this would be an alternative mode, not a replacement.
 
 **Gate.** On a 50 Hz tone, the output's harmonic spectrum (2f, 3f, 4f) matches the design weights within ±1 dB, and THD above 5f stays below −40 dB. A swept-bass fixture played through a speaker simulation high-pass at 100 Hz shows perceived-bass energy (2f to 4f) rising by the set amount. With the control at zero, the stage nulls (S07.01 neutral rule).
 
@@ -257,7 +257,7 @@ Several ideas share infrastructure. Building it once, in S17, keeps each later r
 
 **Done well.** Import AutoEQ parametric output ("ParametricEQ.txt": preamp plus peaking and shelf filters) as a per-device correction layer (R19). Apply it per channel, show the required preamp, and warn when the correction asks for more than about 6 dB of boost. A searchable list by model requires shipping or downloading a data set.
 
-**Data and licence.** The AutoEq **code** is MIT (repository sidebar, [jaakkopasanen/AutoEq](https://github.com/jaakkopasanen/AutoEq)). Its README collects measurements from oratory1990, Crinacle, Innerfidelity, Rtings and others and ships pre-computed results, but it states **no licence or permitted-use terms for the measurement data or the results**. The OPRA project ([opra-project/OPRA](https://github.com/opra-project/OPRA)) is a community directory of headphone EQ curves, started by Roon Labs. Its code is MIT and its EQ data is **CC BY-SA 4.0**, which allows commercial use with attribution and share-alike of the data. OPRA says it ingested AutoEq data "as it is already released under a permissive license". That is OPRA's claim, not AutoEq's own statement.
+**Data and licence.** The AutoEq repository's LICENSE file is MIT, "Copyright (c) 2018-2022 Jaakko Pasanen" ([jaakkopasanen/AutoEq](https://github.com/jaakkopasanen/AutoEq), [R21]). Its README collects measurements from oratory1990, Crinacle, Innerfidelity, Rtings and others and ships pre-computed results, but it states **no licence or permitted-use terms for the measurement data or the results**. The OPRA project ([opra-project/OPRA](https://github.com/opra-project/OPRA)) is a community directory of headphone EQ curves, started by Roon Labs. Its code is MIT and its EQ data is **CC BY-SA 4.0**, which allows commercial use with attribution and share-alike of the data. OPRA says it ingested AutoEq data "as it is already released under a permissive license". That is OPRA's claim, not AutoEq's own statement.
 
 **Recommendation.** Phase 1 (R20, already proposed): import a user-supplied file only, so nothing is redistributed. Phase 2: a searchable model list built from **OPRA**, with its required attribution (logo, description, link) shown in the picker and the data kept as a separate CC BY-SA file, not compiled into MIT code. Do not bundle raw AutoEq results until their licence status is confirmed in writing.
 
@@ -289,7 +289,7 @@ Several ideas share infrastructure. Building it once, in S17, keeps each later r
 
 **What.** When the final output is reduced to 16-bit, rounding error becomes correlated distortion. TPDF dither turns it into benign noise, and noise shaping moves that noise to frequencies where the ear is less sensitive.
 
-**Finding.** SoniX.Pro processes in float and hands float samples to PipeWire. Any conversion to the DAC's integer format happens later, in PipeWire's audioconvert. Its upstream documentation describes dither and noise-shaping options there. That is **unverified** for the PipeWire versions in our test matrix (1.0.5 in the cloud image, 1.6.11 on CachyOS). Dithering inside SoniX.Pro would either be redundant or dither twice.
+**Finding.** SoniX.Pro processes in float and hands float samples to PipeWire. Any conversion to the DAC's integer format happens later, inside PipeWire. The PipeWire 1.6.11 properties manual documents `dither.method` (none, rectangular, triangular, triangular-hf, wannamaker3, shaped5) and `dither.noise`. The default is `none`, and the manual says "Dithering is only useful for conversion to a format with less than 24 bits and will be disabled otherwise" [R17]. Whether PipeWire 1.0.5 (the cloud image) offers the same options is **unverified**. Dithering inside SoniX.Pro would either be redundant or dither twice.
 
 **Proposal.** First investigate: read the negotiated sink format and audioconvert's dither setting, and report them in the status line and the diagnostics export (R10). Only if PipeWire offers no dither for a supported target should SoniX.Pro add its own TPDF plus a shaped filter, and only for that case.
 
@@ -327,7 +327,7 @@ Several ideas share infrastructure. Building it once, in S17, keeps each later r
 
 **Risks.** It is highly individual: front-back confusion and colouration are common. It overlaps with crossfeed (10), which is cheaper and less polarising. "Surround" from stereo is easy to make sound worse.
 
-**Data and licence.** The MIT KEMAR HRTF measurements are widely redistributed with permissive terms; this note **has not verified** the exact licence text. The SADIE II and other databases have their own licences and need review. HRTFs in SOFA format are a natural import route.
+**Data and licence.** The MIT KEMAR measurements (Gardner and Martin, 1994) are "provided free with no restrictions on use, provided the authors are cited" [R12]. The SADIE II database (University of York) is under the Apache License 2.0, and it asks users to cite its paper [R13]. Both are usable with attribution. HRTFs in SOFA format are a natural import route.
 
 **Gate.** With the stage off, the output nulls. With it on, the interaural level and time differences for a ±30° source match the chosen HRIR within ±0.5 dB and ±1 sample. A listening panel records preference against crossfeed and bypass at matched loudness (R07).
 
@@ -517,21 +517,61 @@ Already S08.01–S08.03 and S08.08. Every new control in Phase G must repeat the
 | libebur128 | MIT | Offline test measurement only |
 | pystoi | MIT | Offline speech-intelligibility test only |
 | AutoEq code | MIT | Format reference |
-| AutoEq data and results | **Not stated** in its README | Do not bundle until confirmed |
+| AutoEq repository | LICENSE file is MIT ("Copyright (c) 2018-2022 Jaakko Pasanen") | The repository licence is MIT, but whether it covers the third-party measurements is not stated. Do not bundle results until confirmed |
 | OPRA EQ data | CC BY-SA 4.0 | Optional model list with attribution, shipped as a separate data file |
-| MIT KEMAR HRTF | Permissive terms are widely cited; **unverified** | Only after a licence check |
+| MIT KEMAR HRTF | Free with no restrictions, authors must be cited | Usable for R37 with citation |
+| SADIE II HRTF | Apache 2.0, cite the paper | Usable for R37 with citation |
+| FxSound app | AGPL-3.0 | Behaviour reference only; never copied or linked |
 | FFTW, zita-convolver, LSP, Calf, EasyEffects | GPL / LGPL | Behaviour reference only; never copied or linked |
 
 ## Recommended order
 
-Finish S06.10 and the committed sprints S07–S12 first, as the plan requires. Once they pass, the highest-value proposals, in order, are:
+The owner approved an interleaved, bottom-to-top order on 21 November 2026. It is kept in one place, the plan's [approved build order](../DEVELOPMENT-PLAN.md#approved-build-order), so this note does not repeat it. In short, the order is S06.10, then S07, then S14 (true-peak and LUFS), then S17 (foundations), then S18 (loudness and level guard), before the committed S08 audit and v1 qualification.
 
-1. **R17 true-peak limiter and R18 LUFS meter (S14).** They protect every later stage and give the meter that R28 needs.
-2. **R28 loudness normalization and R43 level guard (S18).** These are the most audible everyday wins, and they keep listening safe.
-3. **R20 AutoEQ import (S15).** The headphone correction works without bundling disputed data.
-4. **R44 latency and CPU readout with the S17 foundations.** Every later cost claim depends on it.
-5. **R27 multiband dynamics, R31 de-esser and the R38 presets (S19).** Night mode and speech mode come almost free after this.
-6. **R33 crossfeed and R32 width (S21).** These are cheap and highly valued on headphones.
-7. **R41 parametric editor and R42 analyser (S22), then convolution and measurement (S23).**
+## References
+
+Each entry gives what it was used for and whether it was **read in this research** (fetched on 21 November 2026 and checked against the claim) or **cited from background knowledge** (a well-known source whose page could not be checked here). Papers in the second group should be read in full before their numbers become gates.
+
+### Read in this research
+
+| # | Source | Link | Used for | Check |
+|---|---|---|---|---|
+| R1 | ITU-R BS.1770, *Algorithms to measure audio programme loudness and true-peak audio level* (BS.1770-5, 11/2023) | https://www.itu.int/rec/R-REC-BS.1770 | Ideas 1, 5, 27: K-weighting, LUFS, true-peak | Page title and edition confirmed |
+| R2 | EBU R 128, *Loudness normalisation and permitted maximum level of audio signals* (v5.0, 11/2023) | https://tech.ebu.ch/publications/r128 | Ideas 5, 17: loudness targets | Title confirmed |
+| R3 | EBU Tech 3341, *"EBU Mode" metering to supplement EBU R 128* | https://tech.ebu.ch/publications/tech3341 | Ideas 1, 5: meter conformance signals (±0.1 LU gate) | Title confirmed |
+| R4 | EBU Tech 3342, *Loudness range* (v4, 11/2023) | https://tech.ebu.ch/publications/tech3342 | Idea 17: LRA gate for night mode | Title confirmed |
+| R5 | R. Bristow-Johnson, *Audio EQ Cookbook* (W3C Note, 8 June 2021) | https://www.w3.org/TR/audio-eq-cookbook/ | Ideas 2, 23: biquad formulas (already used by the engine) | Confirmed |
+| R6 | B. Mikhaylov, *Bauer stereophonic-to-binaural DSP* (bs2b) | https://bs2b.sourceforge.net/ | Idea 10: crossfeed model | Confirmed |
+| R7 | KissFFT | https://github.com/mborgerding/kissfft | S17.02 FFT option | Revised BSD licence confirmed |
+| R8 | PFFFT | https://bitbucket.org/jpommier/pffft | S17.02 FFT option | **Page not readable** (script-only page); licence still to confirm in S17.02 |
+| R9 | FFTConvolver | https://github.com/HiFi-LoFi/FFTConvolver | Idea 12: partitioned convolution reference | MIT licence confirmed |
+| R10 | libebur128 | https://github.com/jiixyj/libebur128 | Offline loudness test measurement | MIT licence confirmed |
+| R11 | pystoi | https://github.com/mpariente/pystoi | Idea 16: STOI in offline tests | MIT licence confirmed |
+| R12 | W. Gardner and K. Martin, *HRTF Measurements of a KEMAR Dummy-Head Microphone* (MIT Media Lab, 1994) | https://sound.media.mit.edu/resources/KEMAR.html | Idea 15: HRTF data and its terms | Terms of use confirmed |
+| R13 | SADIE II database (University of York) | https://www.york.ac.uk/sadie-project/database.html | Idea 15: HRTF data and its licence | Apache 2.0 confirmed |
+| R14 | ITU-T H.870, *Guidelines for safe listening devices/systems* (03/2022) | https://www.itu.int/rec/T-REC-H.870 | Idea 27: listening-dose guidance | Title and edition confirmed |
+| R15 | US 5,930,373, *Method and system for enhancing quality of sound signal* (Shashoua and Glotter, Waves) | https://patents.google.com/patent/US5930373A | Idea 6: harmonic bass patent status | Filed 1997-04-04; listed as expired 2017-04-04 |
+| R16 | PipeWire filter-chain module | https://docs.pipewire.org/page_module_filter_chain.html | Engine host; builtin, LV2, SOFA and ebur128 nodes | Confirmed (1.6.11 docs) |
+| R17 | PipeWire properties manual (`pipewire-props(7)`) | https://docs.pipewire.org/page_man_pipewire-props_7.html | Idea 13: `dither.method` and `dither.noise` | Options and default confirmed (1.6.11 docs) |
+| R18 | Audio Engineering Society e-library entry 10211 (exponential swept-sine measurement) | https://www.aes.org/e-lib/browse.cfm?elib=10211 | Idea 29: sweep measurement | The abstract matches the swept-sine method; title and authors were not shown |
+| R19 | WHO, *Global standard for safe listening venues and events* (2022) | https://www.who.int/publications/i/item/9789240043114 | Idea 27: background only (it is about venues, not devices) | Title confirmed |
+| R20 | EasyEffects | https://github.com/wwmm/easyeffects | Competitor effect list; GPL-3.0-or-later | README read |
+| R21 | AutoEq | https://github.com/jaakkopasanen/AutoEq · [LICENSE](https://github.com/jaakkopasanen/AutoEq/blob/master/LICENSE) | Idea 11: format, sources, licence | README and MIT LICENSE read |
+| R22 | OPRA | https://github.com/opra-project/OPRA | Idea 11: model list, CC BY-SA 4.0 data | README read |
+| R23 | FxSound website and app | https://www.fxsound.com/guide · https://github.com/fxsound2/fxsound-app | Competitor claims; AGPL-3.0 | Website and README read |
+
+### Cited from background knowledge (not re-read here)
+
+| # | Source | Link | Used for | Status |
+|---|---|---|---|---|
+| B1 | A. Farina, "Simultaneous measurement of impulse response and distortion with a swept-sine technique", AES 108th Convention, 2000 | https://www.aes.org/e-lib/browse.cfm?elib=10211 (R18) | Idea 29 | Abstract matches; full paper not read |
+| B2 | D. Giannoulis, M. Massberg, J. D. Reiss, "Digital Dynamic Range Compressor Design — A Tutorial and Analysis", *JAES* 60(6), 2012 | https://doi.org/10.17743/jaes.2012.0001 | Ideas 3, 4, 8: compressor gain computer and ballistics | **DOI did not resolve here**; check before relying on it |
+| B3 | C. H. Taal, R. C. Hendriks, R. Heusdens, J. Jensen, "An Algorithm for Intelligibility Prediction of Time–Frequency Weighted Noisy Speech" (STOI), *IEEE TASLP*, 2011 | https://doi.org/10.1109/TASL.2011.2114881 | Idea 16 gate | DOI resolves to IEEE Xplore 5713237; the page content could not be read |
+| B4 | S. H. Linkwitz, "Active Crossover Networks for Noncoincident Drivers", *JAES*, 1976 | Not checked | Ideas 4, 9: LR4 crossovers | Not checked |
+| B5 | R. A. Wannamaker, "Psychoacoustically Optimal Noise Shaping", *JAES*, 1992 | Not checked | Idea 13 (PipeWire's `wannamaker3` mode is named after it) | Not checked |
+| B6 | E. Larsen and R. M. Aarts, *Audio Bandwidth Extension* (Wiley, 2004) | Not checked | Idea 6: missing-fundamental bass | Not checked |
+| B7 | W. G. Gardner, "Efficient Convolution without Input-Output Delay", *JAES*, 1995 | Not checked | Idea 12: non-uniform partitioned convolution | Not checked |
+| B8 | B. B. Bauer, "Stereophonic Earphones and Binaural Loudspeakers", *JAES*, 1961 | Not checked | Idea 10: crossfeed origin (implemented by R6) | Not checked |
+| B9 | Kaiser-window half-band FIR design (standard DSP texts, for example Oppenheim and Schafer, *Discrete-Time Signal Processing*) | Not checked | S17.01 oversampler | Textbook method |
 
 **Prepared by TTox.Tech** · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)

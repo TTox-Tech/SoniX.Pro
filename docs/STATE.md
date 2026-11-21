@@ -1,13 +1,14 @@
 # SoniX.Pro | Project state
 
-**Updated** 2026-11-21T12:05Z · **main at** `b26ccad` · **Maintainer** TTox.Tech · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)
+**Updated** 2026-11-21T12:39Z · **main at** `48feb1c` · **Maintainer** TTox.Tech · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)
 
 This file is the single source of truth for *where the work stands*. Any person or coding agent, using any tool, should read it before starting and update it in the same PR as their change. The [development plan](DEVELOPMENT-PLAN.md) says *what* to build and in what order. The [PRD](PRD.md) is the product contract. This file says *what is done, what is verified, where, and what is waiting*. When this file and the plan disagree about status, this file wins. When they disagree about scope, the plan wins.
 
 ## Now
 
 - **Current sprint:** S06 (Phase B · CachyOS alpha). Rows S06.01–S06.09 are merged. **S06.10 is waiting on the owner's CachyOS qualification run.**
-- **Next sprint:** S07 starts after the S06 gate passes. The build order is bottom to top, S01 → S12, and each gate must pass before the next sprint starts.
+- **Next sprint:** S07 starts after the S06 gate passes. The build order is bottom to top, and each gate must pass before the next sprint starts.
+- **Build order (approved 2026-11-21):** S06.10 → S07 → S14 → S17 → S18 → S13 → S16 → S08 → S09 → S10 (Linux v1) → S11 → S12 → S15 → S19 → S20 → S21 → S22 → S23 → S24. The reasons for each position are in the plan's [approved build order](DEVELOPMENT-PLAN.md#approved-build-order).
 - **Blocked on a human:** see *Pending human checks*.
 - **Open PRs:** see *Branches and PRs*.
 
@@ -23,9 +24,9 @@ Status values: `done` (merged and its gate evidence recorded), `merged` (code on
 | S04 · DSP | done | PR #10, PR #12 (look-ahead limiter: 1.5 ms, 20 ms hold, 90 ms release, 71 frames at 48 kHz). Owner's CachyOS `make check` passed, including S04.08 live vs offline. | Gate items: added wired latency vs the S01.04 baseline (baseline not measured yet); xrun count during a live EQ sweep. |
 | S05 · Desktop console | merged | PR #11 (58 console checks on broadway, cloud). Owner's CachyOS `make check` passed all rows. | Gate: listener journey on a real desktop while video plays, and the first-time-listener icon test. |
 | S06 · Presets and alpha package | merged | PR #14: preset format 2, atomic saves, export/import, per-output bindings, v1 upgrade with backup, launcher, `make uninstall`, `tests/install-check.sh`, `packaging/arch/PKGBUILD`, `make arch`. | **S06.10**: owner's CachyOS run on main: `make check`, `make arch`, `pacman -U`, menu launch, wired/USB/Bluetooth playback, upgrade, uninstall. |
-| S07–S12 | planned | — | Starts after S06 passes, in order. |
-| S13–S16 (Phase F) | proposed | R15–R24 | Owner approval and PRD entries. |
-| S17–S24 (Phase G) | proposed | R25–R44, [feature research](research/FEATURE-RESEARCH.md) | Owner approval and PRD entries. |
+| S07–S12 | planned | — | Interleaved with S13–S24 in the approved build order. |
+| S13–S16 (Phase F) | planned | R15–R24 approved 2026-11-21, in PRD v1.1 | Built at their steps in the build order. |
+| S17–S24 (Phase G) | planned | R25–R44 approved 2026-11-21, in PRD v1.1; [feature research](research/FEATURE-RESEARCH.md) | Built at their steps. R37 and R39 are investigations until S21.05 and the S24 spike record a decision. |
 
 ## Verification: cloud versus hardware
 
@@ -47,9 +48,9 @@ The cloud container is Ubuntu 24.04 with PipeWire 1.0.5 (no filter-chain LV2) an
 
 | PR | Branch | Status | Purpose |
 |---|---|---|---|
-| #16 | `docs/feature-research-statefile` | open, draft | Feature research, proposed R25–R44 and Phase G, and this state file |
+| #17 | `docs/feature-research-statefile` | open, draft | Records the approval of R15–R44 and the approved build order (plan v2.4, PRD v1.1) |
 
-Merged and deleted: PRs #1–#15. `main` is the only long-lived branch.
+Merged: PRs #1–#16 (#16 added the feature research, plan v2.3 and this file). `main` is the only long-lived branch.
 
 ## Pending human checks
 
@@ -59,7 +60,6 @@ Merged and deleted: PRs #1–#15. `main` is the only long-lived branch.
 | 2026-11-21 | Owner | S05 gate: listener journey on a real desktop, first-time icon test | S05 → done |
 | 2026-11-20 | Owner | S01.02, S01.04 on the CachyOS rig; S01.05 on a Qubes AppVM | S01.06 decision |
 | 2026-11-21 | Owner | Physical S03 rows (USB unplug, monitor sleep, suspend/resume) | S03 → done |
-| 2026-11-21 | Owner | Approve or reject proposals R15–R24 and R25–R44 | Phase F and G scheduling |
 | 2026-11-21 | Owner | `CONTRIBUTING.md` is stale; the owner has local edits | Docs refresh |
 
 ## Decisions
@@ -72,6 +72,11 @@ Merged and deleted: PRs #1–#15. `main` is the only long-lived branch.
 | 2026-11-21 | Studio console design: no separate Effects/Equalizer tabs; vertical faders; Sound and Routing scenes. | Owner |
 | 2026-11-21 | Look-ahead limiter approved and merged (PR #12). | Owner |
 | 2026-11-21 | No commit, PR, branch, file or text may name an AI tool or vendor. No co-author or session-link trailers. | Owner |
+| 2026-11-21 | R15–R44 approved. Each feature is built bottom to top at the layer it depends on (approved build order in plan v2.4). | Owner |
+| 2026-11-21 | R25 linear-phase EQ is an opt-in music mode with a latency exception; the default chain keeps the 20 ms target. | Owner |
+| 2026-11-21 | Headphone correction covers the widest set of models: user AutoEQ file import plus an OPRA model list (CC BY-SA 4.0, attributed). AutoEq results are not bundled. | Owner |
+| 2026-11-21 | R37 virtual speakers and R39 spectral-balance assist are kept as investigations. | Owner |
+| 2026-11-21 | Keep the current split: C++ real-time engine, Python GTK UI. No full C++ rewrite; build what is planned. | Owner |
 
 ## Conventions
 
@@ -121,6 +126,13 @@ Events: `merged`, `opened`, `verified-cloud`, `verified-hw`, `failed`, `blocked`
 2026-11-21T11:28Z | S03 | PR #15 | merged | S03.07 volume check waits for a new output's levels to settle; failure seen on owner CachyOS with WP 0.5 | TTox.Tech
 2026-11-21T12:05Z | plan | PR #16 | proposed | plan v2.3: research of 32 ideas, proposed R25-R44 and Phase G (S17-S24); none approved | TTox.Tech
 2026-11-21T12:05Z | process | PR #16 | opened | docs/STATE.md and AGENTS.md added; updating STATE.md is now part of every sprint review and gate | TTox.Tech
+2026-11-21T12:02Z | plan | R15-R44 | approved | owner approved all of R15-R44; build bottom to top with each feature at its own layer; R37 and R39 kept as investigations | owner
+2026-11-21T12:02Z | plan | R25 | decision | linear-phase EQ is an opt-in music mode with a latency exception | owner
+2026-11-21T12:02Z | plan | R20 S15.05 | decision | widest headphone coverage: user AutoEQ file plus OPRA list (CC BY-SA 4.0); AutoEq results not bundled | owner
+2026-11-21T12:03Z | plan | PR #16 | merged | feature research, plan v2.3, STATE.md and AGENTS.md on main (48feb1c) | owner
+2026-11-21T12:05Z | plan | PR #17 | opened | plan v2.4 and PRD v1.1 record the approvals; approved build order S06.10 S07 S14 S17 S18 S13 S16 S08 S09 S10 S11 S12 S15 S19-S24 | TTox.Tech
+2026-11-21T12:36Z | architecture | none | decision | keep C++ engine plus Python GTK UI; no C++ rewrite; build what is planned | owner
+2026-11-21T12:39Z | research | PR #17 | note | research note v1.2: references section with 23 sources read and checked, 9 cited from background; KEMAR, SADIE II, PipeWire dither and patent expiry now confirmed | TTox.Tech
 ```
 
 **Prepared by TTox.Tech** · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)

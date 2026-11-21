@@ -1,8 +1,8 @@
 # SoniX.Pro | Feature and algorithm research
 
-**Research note v1.0 · 21 November 2026** · TTox.Tech · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)
+**Research note v1.1 · 21 November 2026** · the owner approved R15–R44 on this date; see the plan's approved build order · TTox.Tech · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)
 
-This note studies 32 candidate algorithms and features for SoniX.Pro. For each one it records what the feature is, how it is done well, its DSP and CPU cost, its risks, an objective test that can serve as a gate, the licensing of any data or code it would need, and where it fits in the [development plan](../DEVELOPMENT-PLAN.md). The plan turns the results into **proposed** requirements R25–R44 and a **proposed** Phase G (S17–S24). Nothing in this note is approved. The owner approves each requirement before it enters the [PRD](../PRD.md).
+This note studies 32 candidate algorithms and features for SoniX.Pro. For each one it records what the feature is, how it is done well, its DSP and CPU cost, its risks, an objective test that can serve as a gate, the licensing of any data or code it would need, and where it fits in the [development plan](../DEVELOPMENT-PLAN.md). The plan turns the results into requirements R25–R44 and Phase G (S17–S24). The owner approved them on 21 November 2026, with R37 and R39 as investigations, and they are now in the [PRD](../PRD.md). The method notes below remain the reference for each row.
 
 ## How to read this note
 
@@ -87,7 +87,7 @@ Several ideas share infrastructure. Building it once, in S17, keeps each later r
 
 **Compare.** FxSound: no true-peak limiter is stated on its site. EasyEffects: offers Limiter and Maximizer stages (from the LSP plugins, per its README). Whether those default to true-peak is **unverified**.
 
-**Plan.** This is already R17 and S14.02. S17.01 adds the shared oversampler first. Recommended as the first proposal to approve.
+**Plan.** This is already R17 and S14.02. S14.02 builds the 4× detector, and S17.01 generalises it for the non-linear stages.
 
 ### 2 · Linear-phase EQ mode — *Build later, R25*
 
@@ -524,14 +524,6 @@ Already S08.01–S08.03 and S08.08. Every new control in Phase G must repeat the
 
 ## Recommended order
 
-Finish S06.10 and the committed sprints S07–S12 first, as the plan requires. Once they pass, the highest-value proposals, in order, are:
-
-1. **R17 true-peak limiter and R18 LUFS meter (S14).** They protect every later stage and give the meter that R28 needs.
-2. **R28 loudness normalization and R43 level guard (S18).** These are the most audible everyday wins, and they keep listening safe.
-3. **R20 AutoEQ import (S15).** The headphone correction works without bundling disputed data.
-4. **R44 latency and CPU readout with the S17 foundations.** Every later cost claim depends on it.
-5. **R27 multiband dynamics, R31 de-esser and the R38 presets (S19).** Night mode and speech mode come almost free after this.
-6. **R33 crossfeed and R32 width (S21).** These are cheap and highly valued on headphones.
-7. **R41 parametric editor and R42 analyser (S22), then convolution and measurement (S23).**
+The owner approved an interleaved, bottom-to-top order on 21 November 2026. It is kept in one place, the plan's [approved build order](../DEVELOPMENT-PLAN.md#approved-build-order), so this note does not repeat it. In short, the order is S06.10, then S07, then S14 (true-peak and LUFS), then S17 (foundations), then S18 (loudness and level guard), before the committed S08 audit and v1 qualification.
 
 **Prepared by TTox.Tech** · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)

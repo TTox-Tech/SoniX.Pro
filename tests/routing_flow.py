@@ -311,6 +311,39 @@ def pinned():
             unload(module)
 
 
+def unrelated():
+    player = Player()
+    session = CopySession()
+    try:
+        session.open("speakers", FLAT)
+        until(lambda: streams() == [session.name])
+        before = (session.node, [i for i, _ in session.inventory()[4]])
+        size = RATE * 8  # one second of stereo float
+        recorder = subprocess.Popen(["parec", "--device=speakers.monitor", *RAW], stdout=subprocess.PIPE)
+        try:
+            recorder.stdout.read(RATE // 4 * 8)
+            def hotplug():
+                for _ in range(3):
+                    unload(sink("hdmi", "HDMI"))
+            events = threading.Thread(target=hotplug)
+            events.start()
+            data = struct.unpack(f"<{size // 4}f", recorder.stdout.read(size))
+            events.join()
+        finally:
+            recorder.terminate()
+            recorder.wait(timeout=4)
+            recorder.stdout.close()
+        window = RATE // 100 * 2  # 10 ms of interleaved samples
+        quietest = min(max(map(abs, data[i:i + window:2])) for i in range(0, len(data) - window, window))
+        assert quietest > 0.15, quietest  # left carries 0.16; a gap would read near zero
+        assert session.reconcile() == "active"
+        assert (session.node, [i for i, _ in session.inventory()[4]]) == before
+        check("S03.04 unrelated outputs coming and going leave the route and its audio untouched")
+    finally:
+        session.close()
+        player.stop()
+
+
 WORKER = """
 import os, sys, time
 sys.path.insert(0, "tests")
@@ -373,6 +406,7 @@ def run():
     disable()
     follow()
     pinned()
+    unrelated()
     lifetime()
 
 

@@ -1,120 +1,18 @@
 # SoniX.Pro | Phase and sprint delivery plan
 
-**Planning draft v2.4 · 21 November 2026** · supersedes v2.3 of the same date
+**Plan v3.0 · 21 November 2026** · lean edition: requirements moved to the PRD, status to STATE.md, competitor audit to the research note
 
 **Delivery owner** — TTox.Tech · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)
 
-The plan delivers a native Linux playback enhancer, beginning with a CachyOS hardware alpha. Each row in the sprint register represents **one proposed atomic Git commit** and includes the observation that makes it reviewable. All implementation rows are planned. The product contract and quality budgets are in the [PRD](PRD.md).
+The plan delivers a native Linux playback enhancer, beginning with a CachyOS hardware alpha. The product contract and quality budgets are in the [PRD](PRD.md).
 
-## What v2.0 changes
+## How to use this plan
 
-v2.0 keeps the v1.0 sprint register (S01–S12) and its requirement mapping unchanged. It adds three things:
+Each sprint row is **one atomic Git commit** with the observation that makes it reviewable. Sprints run in the [approved build order](#approved-build-order), and each gate must pass before the next sprint starts. Live status is in [STATE.md](STATE.md), the engineering design in [ARCHITECTURE.md](ARCHITECTURE.md), and the window design in [STUDIO-CONSOLE.md](design/STUDIO-CONSOLE.md). Earlier plan versions (v1.0–v2.4) are in Git history, and the decisions they recorded are in the STATE.md log.
 
-1. **Implementation status.** The `feature/linux-studio` branch delivered an early desktop studio ahead of the planned order. The status table below records which rows that work touches. A row stays open until its own verification evidence is attached.
-2. **A capability audit against FxSound and EasyEffects.** The audit asks which everyday conveniences listeners expect from a playback enhancer and which of them the v1.0 plan leaves out.
-3. **Proposed requirements R15–R24 and a proposed Phase F (S13–S16).** These are **proposals only**. They are not part of the [PRD](PRD.md) contract, carry no release commitment and need owner approval before any row is scheduled. Approving one means first adding it to the PRD with its acceptance case, then moving its sprint rows into an existing or new phase.
+## Requirements
 
-## What v2.4 changes
-
-On 21 November 2026 the owner **approved R15–R44** and asked that every approved feature be built bottom to top, at the layer it depends on, rather than all at the end. v2.4 records that decision.
-
-1. **Approved.** R15–R44 are now approved requirements and are listed in the [PRD](PRD.md#approved-additions-r15r44). R37 (virtual speakers) and R39 (spectral-balance assist) are approved as **investigations**: their spike rows run, and their build rows wait for a recorded build decision. Phases F and G stay as sprint groupings, but they are no longer unscheduled.
-2. **One build order.** The [approved build order](#approved-build-order) below interleaves S13–S24 with S07–S12 by dependency. For example, true-peak limiting and loudness metering (S14) are built right after the effects sprint (S07), because they protect every later stage. S01–S12 keep their rows and gates, and only the position of the new sprints is decided here.
-3. **Linear-phase EQ (R25)** is an opt-in "music mode". It has a recorded exception to the 20 ms wired-latency target, and the default chain stays low-latency.
-4. **Headphone correction covers the widest set of models.** The user-file import (R20) plus a separately shipped OPRA model list (S15.05, CC BY-SA 4.0 with attribution). AutoEq results are still not bundled until their licence is confirmed.
-
-## What v2.3 changes
-
-v2.3 adds two things and leaves the committed sprint register (S01–S12) and its order unchanged.
-
-1. **Proposed requirements R25–R44 and a proposed Phase G (S17–S24).** They come from the [feature and algorithm research](research/FEATURE-RESEARCH.md), which studies 32 ideas for method, CPU cost, risks, measurable gates, licensing and competitor presence. Eleven of the ideas were already covered by R07–R13, R17, R20 and R22–R24, so they are merged into those rows rather than added again. Like R15–R24, every new requirement is a **proposal only**. Phase G starts after Phase E and needs the owner's approval of each requirement and its PRD entry.
-2. **A shared project state file.** [STATE.md](STATE.md) records the current sprint and row status, what has been verified on hardware versus in the cloud only, open PRs and branches, pending human checks, decisions and conventions. [AGENTS.md](../AGENTS.md) at the repository root points any contributor or coding agent to it. Updating it is now part of every sprint review and gate (see *Sprint review* below).
-
-## What v2.2 changes
-
-v2.2 adopts the final [studio design](design/STUDIO-CONSOLE.md). The window has two scenes. **Sound** holds the EQ, character knobs and output meters. **Routing** holds outputs, per-app rules, headphone correction and app behaviour. Actions use a minimal line-icon set with beginner tooltips, and text stays only where it is needed. S05.11 and S05.14 are restated, and S05.15–S05.16 are added. Controls for proposed requirements R15–R24 stay hidden until each requirement is approved. The engine contract is unchanged.
-
-## What v2.1 changes
-
-v2.1 replaces the tabbed Effects/Equalizer window with a single studio console, specified in [Studio console design](design/STUDIO-CONSOLE.md). EQ bands become vertical faders under a live response curve, the character effects become rotary knobs, and the output meters move beside the master fader. The S05 rows are restated for the console and S05.11–S05.14 are added. S07.05 and S08 gain console-specific checks, and S08.08 is added for contrast and colour independence. The engine contract, requirement IDs and sprint order are unchanged.
-
-## Implementation status at v2.0
-
-The studio work replaces the CLI-only prototype with a GTK 4 window and an original C++ processor running inside a client-owned PipeWire filter. The PRD proposed Qt 6 as a starting choice. GTK 4 is the implemented choice and should be confirmed at the S01.06 architecture decision. Evidence comes from the commits on `feature/linux-studio` and `make check`. Hardware evidence is still outstanding.
-
-| Area | Delivered on the studio branch | Rows touched | Still open before the row can close |
-|---|---|---|---|
-| Routing | Session-owned stereo sink, default switch after both channels link, moving default-following players, restoring the previous default on Disable/Quit, cleanup after an engine kill | S02.02, S02.04, S02.05, S02.07, S03.05 | Pin/follow policies, waiting state, server restart, suspend/resume, physical-rig runs (S03) |
-| DSP | Ten-band EQ, presence/ambience/width/dynamic boost/bass effects, master gain, 0.98 sample-peak ceiling, dry bypass, output peak meters | S04.01–S04.06, S04.07 (output only), S07.01–S07.03 (partial) | Tolerance fixtures at 44.1/48 kHz, smoothing measurement, latency vs baseline, level-matched audition |
-| Desktop | GTK 4 window with live controls, enable/bypass/disable/quit | S05.01, S05.03, S05.05–S05.09 | Single-instance focus, follow/pin UI, retry flow, Orca and keyboard audit (S08). v2.1: the tabbed sliders and strip meters are superseded by the studio console, so S05.05–S05.07 reopen against S05.11–S05.14 |
-| Presets | Named user presets under XDG config, failed-save and retried-write tests | S06.01–S06.03 | Versioned schema, import/export, device binding, migration |
-| Packaging | Desktop launcher installed by `make install` | S06.08 | Arch package recipe and CachyOS qualification run (S06.09–S06.10) |
-| Verification | Private PipeWire/WirePlumber/Broadway session test driving the GUI and measuring the monitor | Supports S02, S04, S05 | Physical hardware, Bluetooth, suspend/resume, other distros |
-
-## Capability audit against FxSound and EasyEffects
-
-The comparison uses each project’s public documentation, release notes and issue tracker as of 20 November 2026. It is a feature-presence survey, not a listening or quality comparison. Re-check each cell against a pinned release before citing it outside this plan. FxSound targets Windows; EasyEffects is the most widely used PipeWire effects host on Linux. [FxSound](https://github.com/fxsound2/fxsound-app) · [EasyEffects](https://github.com/wwmm/easyeffects)
-
-| Capability | FxSound | EasyEffects | SoniX.Pro v1.0 plan | v2.0 proposal |
-|---|---|---|---|---|
-| Keep processing with the window closed | Runs from the tray in the background | Can run as a background service | Quit releases the route; no close-to-background mode | R15 |
-| Restore the previous session at launch | Restores last state and can start with the OS | Restores last state; can start with the session | R01 starts disabled on first launch; later launches unspecified | R16 |
-| Bound total boost; true-peak ceiling | Single output gain; no stated true-peak limit | Limiter/maximizer plugins configurable by the user | Sample-peak limiter; true-peak deferred in PRD gates | R17 |
-| Loudness metering (LUFS) | Not offered | Level meter with loudness readouts | Peak meters in dBFS; LU only inside audition (R07) | R18 |
-| Layered presets (device + content) | One active preset; per-device recall | Per-device preset autoload | One preset bound per device (R08) | R19 |
-| Headphone correction from AutoEQ | Not offered | Imports parametric EQ files, used with AutoEQ output | R14 advanced import of “a documented format” | R20 |
-| Bluetooth codec and profile display | Not offered | Not offered in the main UI | Status shows backend and format only (R10) | R21 |
-| System tray | Primary control surface | Relies on background mode and desktop integration | Tray optional; S05.09 checks Quit without a tray | R22 |
-| Global hotkeys | Configurable shortcuts for on/off and presets | Not a core feature | Not planned | R23 |
-| Shareable measurement evidence | Not offered | Not offered | Evidence stays in qualification records | R24 |
-
-## Approved requirements R15–R24
-
-**Status: approved 21 November 2026** (v2.4). They were proposed in v2.0 and are now in the [PRD](PRD.md#approved-additions-r15r44). Each row keeps v1.0 safety rules: the route stays owned and recoverable (R04), OS volume stays with the OS (R05), and every essential action stays reachable without a tray (R09).
-
-| ID | User-visible contract | Acceptance case | Interacts with |
-|---|---|---|---|
-| R15 · Background mode | An opt-in setting keeps the engine active when the window closes. A visible indicator and an explicit Quit remain available. Default stays “closing the window quits”. | With the option on, close the window during playback: audio stays enhanced and a status surface shows Active. Quit from that surface releases the route as R04 requires. With the option off, closing behaves as Quit. | R04, R09, R22 |
-| R16 · State restore on launch | After the first run, an opt-in setting restores enabled state, output policy and active preset on launch, including login autostart. A pinned device that is absent enters Waiting rather than falling back. | Enable, choose a preset, log out and back in: the same route and response return without user action. Remove the pinned device first: launch enters Waiting and plays nothing on another endpoint. | R01, R02, R03, R08 |
-| R17 · Gain limits and true-peak limiter | Cap the combined preamp, EQ and effect boost at a configured maximum and show remaining headroom. Offer an oversampled true-peak ceiling in dBTP alongside the sample-peak limiter. | Stack maximum boosts: the cap holds and the UI reports it. Intersample-peak fixtures stay under the dBTP ceiling measured with ≥4× oversampling. Added latency is recorded separately from S01.04. | R06, S04.05, S07.05 |
-| R18 · Loudness metering | Show momentary, short-term and integrated loudness in LUFS following ITU-R BS.1770, with reset. | Calibrated EBU R128 test signals read within ±0.1 LU. Metering runs outside the audio callback and stays within the S08.06 idle budget when hidden. | R06, R07, S08.04 |
-| R19 · Layered presets | A preset can stack a device layer (correction), a listening layer (taste) and live tweaks. The UI shows each layer and the resolved result. Portable export carries listening layers only. | Switch devices: the device layer changes and the listening layer stays. Export/import on a second install reproduces the listening response. A layer edit changes only that layer. | R08, R14 |
-| R20 · AutoEQ import | Import a user-supplied AutoEQ parametric profile, preview the curve and required preamp, then apply it as a device layer. Bundling AutoEQ data waits for a licence review. | Import a known profile and compare rendered response per channel at 44.1/48 kHz. Unsupported filter lines are reported with their line numbers. Cancel restores the previous layer. | R14, R19, S12.02 |
-| R21 · Bluetooth codec display | For a Bluetooth output, show the active profile and codec read from PipeWire device properties. Warn when the output drops to a headset (call) profile. Display only; no codec switching. | Connect an A2DP headset: codec and profile match `pw-dump`. Start a call that switches to a headset profile: the warning appears and clears afterward. | R10 |
-| R22 · Tray | An optional StatusNotifierItem offers enable/disable, bypass, preset choice, open window and Quit. Its absence hides no function. | On a desktop with a tray host, every tray action matches the window action and engine state. On one without a host, the app starts normally and logs nothing alarming. | R09, R15, S05.09 |
-| R23 · Hotkeys | Opt-in global shortcuts for enable, bypass and next preset through the desktop GlobalShortcuts portal. No input monitoring outside the portal. | Bind each action on a Wayland session with portal support and verify the engine state change. Without portal support the setting explains why it is unavailable. | R09 |
-| R24 · Measurement cards | Export a card (image plus machine-readable data) for a preset and output: rendered frequency response, added latency, peak and loudness readings, build revision and test date. Exclude device serials, paths and app titles. | Generate a card from the deterministic fixture: values match the qualification run. Inspect the data file: excluded fields are absent. | R10, S08.05 |
-
-## Approved requirements R25–R44
-
-**Status: approved 21 November 2026** (v2.4), with R37 and R39 approved as investigations. They are in the [PRD](PRD.md#approved-additions-r15r44). Each keeps the v1.0 safety rules (R04, R05, R09). Each new processing stage also follows three engine rules: it is neutral (null-testable) at its off position, it reports its added latency to the latency ledger (S17.03), and it runs before the final limiter, which always has the last word. Method, cost and licensing for each row are in the [research note](research/FEATURE-RESEARCH.md); the number in brackets is the idea number there.
-
-| ID | User-visible contract | Acceptance case | Interacts with |
-|---|---|---|---|
-| R25 · Linear-phase EQ mode [2] | An opt-in "music" mode applies the same EQ curve without phase shift. The UI shows its added latency. The default stays the low-latency biquad mode. | Magnitude matches the biquad curve within ±0.1 dB from 40 Hz to 18 kHz, group delay is constant within ±1 sample, and switching modes is click-free. Has an approved exception to the 20 ms latency target (v2.4); the default chain keeps the target. | R06, S04.04, R44 |
-| R26 · Dynamic EQ [3] | Up to four EQ bands can cut or boost only when their band level crosses a threshold. | Stepped tones follow the static curve within ±0.5 dB; attack and release reach 63 % within ±10 %; below threshold the band nulls against a static band. | R06, R27 |
-| R27 · Multiband dynamics [4] | A 3- to 5-band compressor with Linkwitz-Riley crossovers, linked or independent stereo detection and capped make-up gain. | Below threshold the output nulls within −80 dB; each band's static curve matches within ±0.5 dB. | R07, R17 |
-| R28 · Loudness normalization [5] | An opt-in slow loudness target (for example −16 LUFS) keeps songs and apps at a steady level, with a silence gate and a bounded correction range. Level-matched A/B freezes it while comparing. | On a fixture playlist mastered at −8, −14 and −23 LUFS, short-term output loudness is within ±1 LU of the target after 10 s. A classical excerpt moves less than 1 dB in any 2 s window. | R07, R18, R17 |
-| R29 · Psychoacoustic bass [6] | A bass mode adds controlled harmonics so small speakers sound fuller without extra low-frequency excursion. | A 50 Hz tone yields 2f–4f harmonics within ±1 dB of the design and THD above 5f below −40 dB. Zero setting nulls. Patent check recorded before release. | S07.01 |
-| R30 · Harmonic clarity [7] | A clarity mode adds upper harmonics with a measured THD ceiling. It shares the existing Clarity knob. | At maximum, THD+N on a 5 kHz tone at −12 dBFS stays at or below the ceiling; aliasing below 1 kHz stays under −90 dBFS. | S07.02 |
-| R31 · De-esser [8] | Reduces sibilance in a split band only when it exceeds the broadband level. | On a speech fixture, sibilant segments drop by the set amount ±1 dB and other segments change by less than 0.5 dB. | R27 |
-| R32 · Width with centred bass [9] | Width applies only above about 120 Hz, a correlation meter shows mono safety, and width is clamped when mono collapse is severe. | At width 1 the output nulls; side energy below the crossover is −60 dB or less; the correlation meter reads +1, 0 and −1 within ±0.02 on reference noise. | Width control |
-| R33 · Headphone crossfeed [10] | Opt-in crossfeed with three strengths, enabled per output tagged as headphones. | A left-only impulse shows the specified delay (±1 sample), corner (±10 %) and level (±0.5 dB); a centred mono signal changes by less than 0.5 dB. | R19 |
-| R34 · Convolution [12] | Load a user impulse response (room or speaker correction, or reverb) with its peak gain and preamp shown. | A unit impulse nulls better than −120 dB; a reference IR matches offline convolution within −100 dB; the S08.07 continuity run passes with a 2 s IR. | R17, R44 |
-| R35 · Output format and dither [13] | Show the sink format and the dither method in effect. Add SoniX.Pro dither only where PipeWire provides none for a supported target. | The investigation records sink format and dither per qualified distro. If added: −90 dBFS tone at 16-bit shows no distortion products above the noise floor. | R10 |
-| R36 · Soft-clip saturation [14] | An oversampled soft-clip stage with drive and mix, off by default, ahead of the limiter. | Drive 0 nulls; harmonics follow the shaper within ±1 dB; aliasing under 500 Hz below −90 dBFS on a 15 kHz tone. | R17 |
-| R37 · Headphone virtual speakers [15] | Binaural virtual speakers at ±30° from a selectable HRTF set. Investigation first. | Interaural level and time match the chosen HRIR within ±0.5 dB and ±1 sample; a matched-loudness listening panel compares it against crossfeed and bypass. | R33, R07 |
-| R38 · Speech and Night presets [16, 17] | Factory presets built from R27, R28, R30 and R31, which can be bound per app through R13. | Speech: speech-band ratio improves by the documented amount and STOI does not fall. Night: loudness range (EBU Tech 3342) falls by the documented amount and the loudest momentary loudness drops by 6 LU or more. | R13, S07.06 |
-| R39 · Spectral-balance assist [18] | Held. If pursued: a local-only suggestion of a gentle tilt correction, never applied automatically. Genre classification is not planned. | No network calls (S08.05 privacy test); the same fixture always produces the same suggestion. | R10 |
-| R40 · Curated preset library [22, 32] | An opt-in, validated index of community presets with author, licence and rendered response, plus an AUR release and a first-run guide. | A fuzzed corpus of 10,000 malformed files never crashes the app or changes the active preset; no network call happens until the library is enabled. | R08, S06.05 |
-| R41 · Parametric EQ editor [23] | A second view of the EQ with up to 16 draggable bands (peak, shelves, passes, notch) and Q handles. The graphic view stays the default. | Each filter type's drawn curve matches the measured response within ±0.25 dB; every node is keyboard- and Orca-operable; a graphic preset opens with an identical response. | R06, R20, R09 |
-| R42 · Spectrum and phase scope [24] | An optional analyser behind the EQ curve and a goniometer with the R32 correlation meter, both off by default. | A 1 kHz tone at −20 dBFS reads at 1 kHz ±1 bin and −20 dB ±0.5 dB; pink noise reads flat within ±1 dB; hidden-window cost is zero. | S08.04 |
-| R43 · Listening-level guard [27] | A per-output loudness ceiling and surge guard, applied in DSP without touching OS volume. The UI says that it is relative unless calibrated. | A −30 LUFS to 0 dBFS step is held to the ceiling within 50 ms ±10 ms; switching outputs applies the right ceiling and leaves endpoint volume unchanged. | R05, R17, R28 |
-| R44 · Latency and CPU readout [28] | Status shows total added latency and callback load; a detail panel lists each stage. | Latency matches an impulse loopback within 1 frame; callback time matches `pw-top` within ±10 %; the S08.06 idle budget holds. | R10, S08.06 |
-
-**Merged ideas.** True-peak limiting (idea 1) stays R17. AutoEQ (11) stays R20, with an optional OPRA model list added as S15.05. Per-app presets (19) stay R13. Device auto-switch (20) is delivered by S06.06. Level-matched A/B (21) stays R07. Hotkeys (25) stay R23, the tray (26) stays R22, measurement sweeps (29) extend R24, diagnostics (30) stay R10 and accessibility (31) stays R09.
-
-**Decisions recorded in v2.4.** All of R15–R44 are approved and placed by the build order below. R20 uses the user's file plus the OPRA list, and AutoEq results are not bundled. Still open, to be settled in the named sprint: whether R15/R16 change the R01 first-launch rule or only later launches (S13); whether R17’s true-peak limiter replaces or follows the sample-peak limiter (S14); and whether R23 targets only portal-capable sessions (S16).
+All requirements live in the [PRD](PRD.md): R01–R14 are the core contract and R15–R44 are the approved additions, each with its acceptance case. This plan only schedules them.
 
 ## Schedule and dependencies
 

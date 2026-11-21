@@ -528,6 +528,23 @@ Already S08.01–S08.03 and S08.08. Every new control in Phase G must repeat the
 
 The owner approved an interleaved, bottom-to-top order on 21 November 2026. It is kept in one place, the plan's [approved build order](../DEVELOPMENT-PLAN.md#approved-build-order), so this note does not repeat it. In short, the order is S06.10, then S07, then S14 (true-peak and LUFS), then S17 (foundations), then S18 (loudness and level guard), before the committed S08 audit and v1 qualification.
 
+## Competitor capability audit (from plan v2.0)
+
+The comparison uses each project’s public documentation, release notes and issue tracker as of 20 November 2026. It is a feature-presence survey, not a listening or quality comparison. Re-check each cell against a pinned release before citing it outside this plan. FxSound targets Windows; EasyEffects is the most widely used PipeWire effects host on Linux. [FxSound](https://github.com/fxsound2/fxsound-app) · [EasyEffects](https://github.com/wwmm/easyeffects)
+
+| Capability | FxSound | EasyEffects | SoniX.Pro v1.0 plan | Now covered by |
+|---|---|---|---|---|
+| Keep processing with the window closed | Runs from the tray in the background | Can run as a background service | Quit releases the route; no close-to-background mode | R15 |
+| Restore the previous session at launch | Restores last state and can start with the OS | Restores last state; can start with the session | R01 starts disabled on first launch; later launches unspecified | R16 |
+| Bound total boost; true-peak ceiling | Single output gain; no stated true-peak limit | Limiter/maximizer plugins configurable by the user | Sample-peak limiter; true-peak deferred in PRD gates | R17 |
+| Loudness metering (LUFS) | Not offered | Level meter with loudness readouts | Peak meters in dBFS; LU only inside audition (R07) | R18 |
+| Layered presets (device + content) | One active preset; per-device recall | Per-device preset autoload | One preset bound per device (R08) | R19 |
+| Headphone correction from AutoEQ | Not offered | Imports parametric EQ files, used with AutoEQ output | R14 advanced import of “a documented format” | R20 |
+| Bluetooth codec and profile display | Not offered | Not offered in the main UI | Status shows backend and format only (R10) | R21 |
+| System tray | Primary control surface | Relies on background mode and desktop integration | Tray optional; S05.09 checks Quit without a tray | R22 |
+| Global hotkeys | Configurable shortcuts for on/off and presets | Not a core feature | Not planned | R23 |
+| Shareable measurement evidence | Not offered | Not offered | Evidence stays in qualification records | R24 |
+
 ## References
 
 Each entry gives what it was used for and whether it was **read in this research** (fetched on 21 November 2026 and checked against the claim) or **cited from background knowledge** (a well-known source whose page could not be checked here). Papers in the second group should be read in full before their numbers become gates.

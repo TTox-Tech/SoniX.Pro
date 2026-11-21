@@ -281,6 +281,29 @@ def follow():
         unload(spare)
 
 
+def pinned():
+    usb = sink("usb_headphones", "Headphones")
+    twin = sink("usb_headphones_2", "Headphones")
+    player = Player()
+    session = CopySession()
+    try:
+        session.open("usb_headphones", FLAT)
+        until(lambda: streams() == [session.name])
+        assert session.reconcile() == "active"
+        unload(usb)
+        usb = None
+        until(lambda: session.reconcile() == "waiting")
+        assert links_from(session.name + "_out") == [], links_from(session.name + "_out")
+        assert peaks("speakers") == (0.0, 0.0) and peaks("usb_headphones_2") == (0.0, 0.0)
+        assert default() == session.name and streams() == [session.name]
+        check("S03.02 a pinned output that disappears pauses the route; nothing reaches the speakers")
+    finally:
+        session.close()
+        player.stop()
+        for module in filter(None, (usb, twin)):
+            unload(module)
+
+
 WORKER = """
 import os, sys, time
 sys.path.insert(0, "tests")
@@ -342,6 +365,7 @@ def run():
     rollback()
     disable()
     follow()
+    pinned()
     lifetime()
 
 

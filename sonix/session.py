@@ -58,21 +58,45 @@ class Session:
                   "plugin": "https://www.ttox.tech/sonix/stereo", "control": dict(values, Dry=int(dry))}],
                 "inputs": ["studio:Left","studio:Right"], "outputs": ["studio:OutLeft","studio:OutRight"]}
 
-    def graph_state(self):
+    def inventory(self):
+        """Return this route's nodes, ports and links from one graph snapshot."""
         objects = json.loads(command("pw-dump"))
         nodes = {o["info"]["props"].get("node.name"): o["id"] for o in objects
                  if o["type"].endswith(":Node")}
-        ports = {o["id"]: o["info"]["props"].get("audio.channel") for o in objects
-                 if o["type"].endswith(":Port")}
-        links = [o["info"] for o in objects if o["type"].endswith(":Link")]
-        source = nodes.get(self.name + "_out")
-        destination = nodes.get(self.target)
+        ports = {o["id"]: (o["info"]["props"].get("node.id"), o["info"].get("direction"),
+                           o["info"]["props"].get("audio.channel"), o["info"]["props"].get("port.monitor"))
+                 for o in objects if o["type"].endswith(":Port")}
+        source, destination = nodes.get(self.name + "_out"), nodes.get(self.target)
+        links = [(o["id"], o["info"]) for o in objects if o["type"].endswith(":Link")
+                 and o["info"]["output-node-id"] == source]
+        return nodes.get(self.name), source, destination, ports, links
+
+    def graph_state(self):
+        node, _, destination, ports, links = self.inventory()
         # Linked means exactly left to left and right to right on the selected output.
-        pairs = [(ports.get(link["output-port-id"]), ports.get(link["input-port-id"])) for link in links
-                 if link["output-node-id"] == source and link["state"] in ("active", "paused")]
-        to_target = all(link["input-node-id"] == destination for link in links
-                        if link["output-node-id"] == source)
-        return nodes.get(self.name), to_target and sorted(pairs) == [("FL", "FL"), ("FR", "FR")]
+        pairs = [(ports.get(l["output-port-id"], ())[2:3], ports.get(l["input-port-id"], ())[2:3])
+                 for _, l in links if l["state"] in ("active", "paused")]
+        to_target = all(l["input-node-id"] == destination for _, l in links)
+        return node, to_target and sorted(pairs) == [(("FL",), ("FL",)), (("FR",), ("FR",))]
+
+    def link(self):
+        """Link the processed output to the selected output, channel by channel.
+
+        The owned output never autoconnects, so the session manager cannot move it to a
+        fallback device when the selected output disappears. Stray links are removed.
+        """
+        _, source, destination, ports, links = self.inventory()
+        for link_id, l in links:
+            if l["input-node-id"] != destination:
+                command("pw-link", "-d", str(link_id))
+        if source is None or destination is None:
+            return
+        present = {(l["output-port-id"], l["input-port-id"]) for _, l in links}
+        for channel in ("FL", "FR"):
+            out = [i for i, p in ports.items() if p[:3] == (source, "output", channel)]
+            into = [i for i, p in ports.items() if p[:3] == (destination, "input", channel) and not p[3]]
+            if out and into and (out[0], into[0]) not in present:
+                command("pw-link", str(out[0]), str(into[0]))
 
     def open(self, target, values, policy=PIN):
         validate(values)
@@ -101,8 +125,8 @@ class Session:
         config = {"node.description": "SoniX.Pro", "audio.channels": 2, "audio.position": ["FL","FR"],
                   "filter.graph": self.graph(self.values, self.dry),
                   "capture.props": {"node.name": self.name, "media.class": "Audio/Sink", "priority.session": 1},
-                  "playback.props": {"node.name": self.name + "_out", "target.object": target,
-                    "node.dont-fallback": True, "node.dont-move": True, "node.passive": True}}
+                  "playback.props": {"node.name": self.name + "_out", "node.autoconnect": False,
+                    "node.dont-move": True, "node.passive": True}}
         self.handle = self.library.sonix_open(json.dumps(config).encode())
         if not self.handle:
             raise RuntimeError("Could not create the PipeWire filter. Check the build and PipeWire LV2 support.")
@@ -111,6 +135,7 @@ class Session:
             self.checkpoint("filter")
             deadline = time.monotonic() + 4
             while time.monotonic() < deadline:
+                self.link()
                 self.node, linked = self.graph_state()
                 if self.node is not None and linked:
                     break

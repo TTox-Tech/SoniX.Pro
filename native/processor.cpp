@@ -10,8 +10,9 @@
 namespace {
 // The GUI and the filter live in the same process. Publish one peak per channel
 // per block. The meter reader consumes peaks without taking the audio thread's lock.
+// Slots 0 and 1 hold the output channels, 2 and 3 the input channels.
 static_assert(std::atomic<float>::is_always_lock_free);
-std::array<std::atomic<float>, 2> peaks{};
+std::array<std::atomic<float>, 4> peaks{};
 // Deepest limiter gain reduction since the last read, as a linear gain (1 means none).
 std::atomic<float> reduction_floor{1.0f};
 void publish_reduction(float gain) {
@@ -111,7 +112,7 @@ struct Processor {
             primed = true;
         }
         const bool dry = value(Dry) > 0.5;
-        float maximum[2]{};
+        float maximum[2]{}, received[2]{};
         double deepest = 1;
         const double step = 1.0 / (0.005 * rate);
         for (unsigned i = 0; i < n; ++i) {
@@ -122,6 +123,8 @@ struct Processor {
             wet += (wet_to - wet) * follow;
             drive += (drive_to - drive) * follow;
             const float left = ports[Left][i], right = ports[Right][i];
+            received[0] = std::max(received[0], std::abs(left));
+            received[1] = std::max(received[1], std::abs(right));
             double x[2] = {left, right};
             for (auto &filter : filters)
                 for (int ch = 0; ch < 2; ++ch)
@@ -151,6 +154,8 @@ struct Processor {
         publish_reduction(float(deepest));
         publish_peak(0, maximum[0]);
         publish_peak(1, maximum[1]);
+        publish_peak(2, received[0]);
+        publish_peak(3, received[1]);
     }
 };
 LV2_Handle create(const LV2_Descriptor *, double rate, const char *, const LV2_Feature *const *) {
@@ -178,6 +183,9 @@ const LV2_Descriptor descriptor = {"https://www.ttox.tech/sonix/stereo",
 } // namespace
 extern "C" float sonix_read_peak(unsigned channel) {
     return channel < 2 ? peaks[channel].exchange(0.0f, std::memory_order_relaxed) : 0.0f;
+}
+extern "C" float sonix_read_input_peak(unsigned channel) {
+    return channel < 2 ? peaks[channel + 2].exchange(0.0f, std::memory_order_relaxed) : 0.0f;
 }
 extern "C" float sonix_read_reduction_db() {
     return -20.0f * std::log10(reduction_floor.exchange(1.0f, std::memory_order_relaxed));

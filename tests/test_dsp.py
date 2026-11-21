@@ -3,6 +3,7 @@ import unittest
 
 import fixtures
 from dsp import RENDER, amplitude, db, render
+from sonix.meter import Meters, dbfs, text
 
 # The output ceiling as the processor holds it, in single precision.
 CEILING = struct.unpack("<f", struct.pack("<f", 0.98))[0]
@@ -98,6 +99,38 @@ class StereoBlockTest(unittest.TestCase):
         self.assertLessEqual(max(map(abs, out_l[on] + out_r[on])), CEILING)
         bypass = slice(late + rate // 100, None)
         self.assertEqual(error(out_l[bypass] + out_r[bypass], left[bypass] + right[bypass]), 0)
+
+    def test_peak_readings_match_calibrated_fixtures_in_dbfs(self):
+        for rate in fixtures.RATES:
+            silence = fixtures.fixtures(rate)["silence"]
+            _, _, report = render(*silence, rate)
+            for reading in report["input_peak"] + report["output_peak"]:
+                self.assertEqual(dbfs(reading), float("-inf"))
+                self.assertEqual(text(dbfs(reading)), "−∞ dBFS")
+            for level in fixtures.LEVEL_STEPS:
+                tone = fixtures.tone(1000, level, fixtures.STEP_SECONDS, rate)
+                _, _, report = render(tone, tone, rate)
+                # A 1 kHz sine's highest sample sits within 0.03 dB of its crest at these rates.
+                for reading in report["input_peak"] + report["output_peak"]:
+                    self.assertAlmostEqual(dbfs(reading), level, delta=0.05, msg=(rate, level))
+            left, right = fixtures.fixtures(rate)["channel-id"]
+            _, _, report = render(left, right, rate, "Master=-6")
+            for side in (0, 1):
+                self.assertAlmostEqual(dbfs(report["input_peak"][side]), fixtures.TONE_DB, delta=0.05)
+                self.assertAlmostEqual(dbfs(report["output_peak"][side]), fixtures.TONE_DB - 6, delta=0.05)
+            self.assertEqual(text(-20.004), "-20.0 dBFS")
+
+
+class MeterLibraryTest(unittest.TestCase):
+    LIBRARY = RENDER.parent / "lv2" / "sonix.lv2" / "stereo.so"
+
+    @unittest.skipUnless(LIBRARY.exists(), "the processor is not built; run make check")
+    def test_meters_bind_to_the_processor_and_start_idle(self):
+        meters = Meters(self.LIBRARY)
+        for channel in (0, 1):
+            self.assertEqual(meters.input(channel), float("-inf"))
+            self.assertEqual(meters.output(channel), float("-inf"))
+        self.assertEqual(meters.reduction(), 0)
 
 
 if __name__ == "__main__":

@@ -39,3 +39,14 @@ def amplitude(samples, frequency, rate):
 
 def db(ratio):
     return 20 * math.log10(ratio)
+
+
+def distortion(samples, frequency, rate, harmonics=10):
+    """Total harmonic distortion of a tone, as a ratio of the harmonics to the fundamental.
+    Only whole cycles are measured, so the fundamental cannot leak into the harmonics."""
+    cycles = int(len(samples) * frequency / rate)
+    samples = samples[:round(cycles * rate / frequency)]
+    fundamental = amplitude(samples, frequency, rate)
+    overtones = [amplitude(samples, k * frequency, rate) for k in range(2, harmonics + 1)
+                 if k * frequency < rate / 2]
+    return math.sqrt(sum(a * a for a in overtones)) / fundamental

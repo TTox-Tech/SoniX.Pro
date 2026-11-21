@@ -18,6 +18,7 @@
 extern "C" float sonix_read_peak(unsigned channel);
 extern "C" float sonix_read_input_peak(unsigned channel);
 extern "C" float sonix_read_reduction_db();
+extern "C" unsigned sonix_latency_frames(double rate);
 
 namespace {
 const std::vector<std::string> controls{"Dry", "Master", "Clarity", "Ambience", "Width", "Dynamics", "Bass",
@@ -160,6 +161,6 @@ int main(int argc, char **argv) {
     write_wav(argv[2], output, rate);
     const float left = sonix_read_peak(0), right = sonix_read_peak(1);
     const float in_left = sonix_read_input_peak(0), in_right = sonix_read_input_peak(1);
-    std::printf("{\"input_peak\": [%.9g, %.9g], \"output_peak\": [%.9g, %.9g], \"reduction_db\": %.9g}\n",
-                in_left, in_right, left, right, sonix_read_reduction_db());
+    std::printf("{\"input_peak\": [%.9g, %.9g], \"output_peak\": [%.9g, %.9g], \"reduction_db\": %.9g, \"latency\": %u}\n",
+                in_left, in_right, left, right, sonix_read_reduction_db(), sonix_latency_frames(rate));
 }

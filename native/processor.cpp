@@ -75,18 +75,79 @@ struct Peak {
 constexpr unsigned Retune = 16;
 constexpr double Ceiling = 0.98;  // sample-peak ceiling of the enhanced path
 constexpr double Glide = 0.010;  // one-pole time constant in seconds
+constexpr double Lookahead = 0.0015;  // limiter look-ahead in seconds; the enhanced path is this much later
+constexpr double Hold = 0.020;  // the limiter keeps its deepest recent gain this long before releasing
+constexpr double Release = 0.09;  // limiter release time constant in seconds
+
+unsigned lookahead_frames(double rate) { return std::max(1u, unsigned(std::lround(rate * Lookahead))); }
+
+// Smallest value pushed in the last `length` pushes, in constant time per push.
+struct WindowMin {
+    std::vector<double> value;
+    std::vector<size_t> when;
+    size_t head = 0, count = 0, now = 0, length;
+    explicit WindowMin(size_t n) : value(n + 1), when(n + 1), length(n) {}
+    double push(double v) {
+        const size_t size = value.size();
+        while (count && value[(head + count - 1) % size] >= v)
+            --count;
+        value[(head + count) % size] = v;
+        when[(head + count) % size] = now;
+        ++count;
+        if (now - when[head] >= length)
+            head = (head + 1) % size, --count;
+        ++now;
+        return value[head];
+    }
+};
+
+// Look-ahead peak limiter. The gain needed by each sample is known `lookahead` samples
+// before that sample is played, and the gain ramps down over that time as the mean of
+// the held gains, so peaks are lowered smoothly instead of being bent at the ceiling.
+// Every held gain in the ramp is at or below the gain the delayed sample needs, so the
+// sample peak never passes the ceiling.
+struct Limiter {
+    std::vector<std::array<double, 2>> audio;
+    std::vector<double> ramp;
+    WindowMin held;
+    size_t cursor = 0;
+    double gain = 1, sum, release;
+    Limiter(double rate)
+        : audio(lookahead_frames(rate)), ramp(audio.size(), 1.0),
+          held(std::max<size_t>(audio.size(), std::lround(rate * Hold))), sum(double(audio.size())),
+          release(std::exp(-1 / (rate * Release))) {}
+    // Takes the newest stereo sample, returns the gain for the sample it hands back in `out`.
+    double run(const double (&in)[2], double (&out)[2]) {
+        const double peak = std::max(std::abs(in[0]), std::abs(in[1]));
+        const double need = peak > Ceiling ? Ceiling / peak : 1.0;
+        gain = std::min(held.push(need), 1 - (1 - gain) * release);
+        sum += gain - ramp[cursor];
+        ramp[cursor] = gain;
+        audio[cursor] = {in[0], in[1]};
+        if (++cursor == audio.size()) {
+            cursor = 0;
+            sum = 0;  // re-add from scratch once per lap so rounding cannot build up
+            for (double g : ramp)
+                sum += g;
+        }
+        out[0] = audio[cursor][0];
+        out[1] = audio[cursor][1];  // the oldest sample, `lookahead - 1` frames back
+        return sum / double(ramp.size());
+    }
+};
 
 struct Processor {
     std::array<float *, EqStart + 10> ports{};
     std::array<Peak, 12> filters{};
     std::array<double, 12> filter_db{};
     std::vector<std::array<float, 2>> delay;
+    Limiter limiter;
     size_t cursor = 0;
-    double rate, envelope = 0, release, wet_mix = 1;
+    double rate, wet_mix = 1;
     double master = 1, width = 1, wet = 0, drive = 1, follow, filter_follow;
     bool primed = false;
     explicit Processor(double hz)
-        : delay(std::max(1, int(hz * 0.041))), rate(hz), release(std::exp(-1 / (hz * 0.09))),
+        : delay(std::max(1, int(hz * 0.041))), limiter(hz), rate(hz),
           follow(1 - std::exp(-1 / (hz * Glide))), filter_follow(1 - std::exp(-double(Retune) / (hz * Glide))) {}
     float value(int port) const { return ports[port] ? *ports[port] : 0.0f; }
     std::array<double, 12> filter_targets() const {
@@ -143,14 +204,16 @@ struct Processor {
             }
             if (++cursor == delay.size())
                 cursor = 0;
-            envelope = flush(std::max({envelope * release, std::abs(x[0]), std::abs(x[1])}));
-            const double reduction = 1 / std::max(1.0, envelope / Ceiling);
+            double late[2];
+            const double reduction = limiter.run(x, late);
             if (!dry)
                 deepest = std::min(deepest, reduction);
             wet_mix = std::clamp(wet_mix + (dry ? -step : step), 0.0, 1.0);
             for (int ch = 0; ch < 2; ++ch) {
                 const double input = ch ? right : left;
-                const float output = input + wet_mix * (x[ch] * reduction - input);
+                // Bypass plays the input as it arrives; only the enhanced path waits for the limiter.
+                const double wet = std::clamp(late[ch] * reduction, -Ceiling, Ceiling);  // guards rounding
+                const float output = input + wet_mix * (wet - input);
                 ports[OutLeft + ch][i] = output;
                 maximum[ch] = std::max(maximum[ch], std::abs(output));
             }
@@ -191,6 +254,7 @@ extern "C" float sonix_read_peak(unsigned channel) {
 extern "C" float sonix_read_input_peak(unsigned channel) {
     return channel < 2 ? peaks[channel + 2].exchange(0.0f, std::memory_order_relaxed) : 0.0f;
 }
+extern "C" unsigned sonix_latency_frames(double rate) { return lookahead_frames(rate) - 1; }
 extern "C" float sonix_read_reduction_db() {
     return -20.0f * std::log10(reduction_floor.exchange(1.0f, std::memory_order_relaxed));
 }

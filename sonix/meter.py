@@ -34,3 +34,31 @@ class Meters:
 
     def reduction(self):
         return float(self.library.sonix_read_reduction_db())
+
+
+HOLD_SECONDS = 1.5
+RELEASE_DB_PER_SECOND = 20.0
+CAUTION_DB = -6.0  # bars turn amber above this
+CLIP_DB = 0.0
+
+
+class Ballistics:
+    """Display dynamics for one meter channel: instant rise, 20 dB/s release, 1.5 s peak hold, clip latch."""
+
+    def __init__(self):
+        self.level = self.hold = float("-inf")
+        self.held_for = 0.0
+        self.clipped = False
+
+    def update(self, peak_db, seconds):
+        """Feed the peak measured over the last `seconds` and advance the display."""
+        fallen = self.level - RELEASE_DB_PER_SECOND * seconds
+        self.level = max(peak_db, fallen if fallen > FLOOR else float("-inf"))
+        self.held_for += seconds
+        if peak_db >= self.hold or self.held_for >= HOLD_SECONDS:
+            self.hold, self.held_for = self.level, 0.0
+        if peak_db >= CLIP_DB:
+            self.clipped = True
+
+    def reset(self):
+        self.__init__()

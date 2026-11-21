@@ -1,0 +1,891 @@
+<title>SoniX.Pro Studio</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: a review bar on top, then the 1280 x 776 studio window on a dark bench. The window is the
+   design; the bench and bar are review tools. App tokens mirror sonix/theme.py (dark, light, contrast). */
+:root{
+  color-scheme:dark;
+  --bench:#07080a; --bench-fg:#c9ced4; --bench-dim:#6c737b; --bench-line:#1a1d21;
+  --chassis:#0d0f11; --module:#121518; --well:#0a0c0e; --line:#1d2125; --raise:#1b1e22; --raise2:#24282d;
+  --text:#e6e8eb; --dim:#8d939b; --faint:#555b63; --cap:#2a2f35; --trough:#060708;
+  --accent:#62d6ee; --accent-ink:#06141a; --accent-soft:rgba(98,214,238,.14); --accent-line:rgba(98,214,238,.42);
+  --caution:#f0a73a; --caution-soft:rgba(240,167,58,.14); --clip:#ff5a4a;
+  --tip:#e9ecef; --tip-text:#111417; --focus:#62d6ee;
+  --tag-built:#7fd49b; --tag-next:#62d6ee; --tag-plan:#b9a4f0; --tag-inv:#f0a73a;
+  --sans:"Inter","Noto Sans","Cantarell",system-ui,sans-serif;
+  --mono:"JetBrains Mono","DejaVu Sans Mono","Noto Sans Mono",ui-monospace,monospace;
+  --r-win:14px; --r-mod:10px; --r-ctl:7px; --r-sm:5px;
+}
+body{background:var(--bench);color:var(--bench-fg);font:13px/1.35 var(--sans);margin:0}
+*{box-sizing:border-box}
+button{font:inherit;color:inherit}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+/* review bar (not part of the app) */
+.review{padding-block:14px 10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;border-bottom:1px solid var(--bench-line)}
+.review h1{font-size:14px;font-weight:700;letter-spacing:.02em;margin:0;color:#e6e8eb}
+.review h1 span{color:var(--bench-dim);font-weight:500;margin-left:6px}
+.rgroup{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--bench-dim)}
+.rgroup label{letter-spacing:.08em;text-transform:uppercase;font-weight:600;font-size:10px;margin-right:2px}
+.rseg{display:flex;border:1px solid #23272c;border-radius:6px;overflow:hidden}
+.rseg button{background:#0f1113;border:0;padding:5px 9px;font-size:11px;color:#9aa1a9;cursor:pointer}
+.rseg button+button{border-left:1px solid #23272c}
+.rseg button[aria-pressed="true"]{background:#1f2429;color:#e6e8eb}
+.rseg button:focus-visible{outline:2px solid #62d6ee;outline-offset:-2px}
+.legend{display:flex;gap:12px;font-size:11px;color:var(--bench-dim);flex-wrap:wrap}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;vertical-align:0}
+.stage{overflow-x:auto;padding-block:18px 28px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.below{display:flex;gap:18px;flex-wrap:wrap;margin-top:22px;width:1280px}
+.note{font-size:11.5px;color:var(--bench-dim);max-width:1280px;margin-top:10px}
+
+/* app theme blocks */
+.win[data-theme-app="light"]{--chassis:#e4e7ea;--module:#f3f5f7;--well:#ffffff;--line:#cdd2d7;--raise:#e9ecef;--raise2:#ffffff;--text:#15181b;--dim:#4d545c;--faint:#7d848c;--cap:#d5dade;--trough:#b9c0c6;--accent:#1c8da6;--accent-ink:#ffffff;--accent-soft:rgba(28,141,166,.12);--accent-line:rgba(28,141,166,.5);--caution:#a65f00;--caution-soft:rgba(166,95,0,.12);--clip:#c8281c;--tip:#1b1f23;--tip-text:#f3f5f7;--focus:#1c8da6}
+.win[data-theme-app="contrast"]{--chassis:#000;--module:#000;--well:#000;--line:#fff;--raise:#000;--raise2:#111;--text:#fff;--dim:#fff;--faint:#c8c8c8;--cap:#3a3a3a;--trough:#9a9a9a;--accent:#7fe6ff;--accent-ink:#000;--accent-soft:rgba(127,230,255,.2);--accent-line:#7fe6ff;--caution:#ffc14d;--caution-soft:rgba(255,193,77,.18);--clip:#ff7a6e;--tip:#fff;--tip-text:#000;--focus:#ffff00}
+
+/* window */
+.win{position:relative;width:1280px;height:776px;border-radius:var(--r-win);background:var(--chassis);color:var(--text);
+  box-shadow:0 0 0 1px #000,inset 0 1px 0 rgba(255,255,255,.06),0 24px 60px rgba(0,0,0,.6);display:grid;grid-template-rows:64px 1fr 32px;overflow:hidden;font-size:12.5px}
+.win[data-theme-app="light"]{box-shadow:0 0 0 1px #9aa1a8,0 24px 60px rgba(0,0,0,.5)}
+.win :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+
+.hdr{display:flex;align-items:center;gap:14px;padding:0 18px 0 20px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;min-width:150px}
+.brand .w{font-size:15px;font-weight:300;letter-spacing:.38em;color:var(--text)}
+.brand .w b{font-weight:800}
+.scenes{display:flex;padding:3px;border-radius:8px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line)}
+.scenes button{height:32px;padding:0 14px;display:flex;align-items:center;gap:8px;border:0;background:none;border-radius:6px;color:var(--faint);font-weight:600;font-size:12px;cursor:pointer}
+.scenes button[aria-selected="true"]{background:var(--raise2);color:var(--text);box-shadow:0 0 0 1px var(--line)}
+.preset{display:flex;align-items:center;gap:6px;flex:0 1 400px;position:relative}
+.pdisp{flex:1;height:36px;border-radius:var(--r-ctl);background:var(--well);box-shadow:inset 0 0 0 1px var(--line);display:flex;align-items:center;gap:9px;padding:0 10px 0 12px;cursor:pointer;border:0;text-align:left;min-width:0}
+.pdisp .nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pdisp .ed{width:6px;height:6px;border-radius:50%;background:var(--accent);flex:none}
+.chip{font-size:10.5px;color:var(--dim);border:1px solid var(--line);border-radius:4px;padding:2px 6px;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.chip svg{flex:none}
+.g{flex:1}
+.ib{width:36px;height:36px;border-radius:var(--r-ctl);display:grid;place-items:center;background:var(--raise);border:0;box-shadow:inset 0 0 0 1px var(--line);color:var(--dim);cursor:pointer;position:relative;flex:none;padding:0}
+.ib:hover{color:var(--text)}
+.ib.sm{width:28px;height:28px;border-radius:6px}
+.ib[aria-pressed="true"]{color:var(--text);box-shadow:inset 0 0 0 1px var(--accent-line)}
+.ib[aria-pressed="true"]>.lit{position:absolute;left:50%;bottom:4px;width:10px;margin-left:-5px;height:2px;border-radius:1px;background:var(--accent)}
+.ab{display:flex;border-radius:var(--r-ctl);overflow:hidden;box-shadow:inset 0 0 0 1px var(--line)}
+.ab button{width:30px;height:36px;border:0;background:var(--raise);font:600 12px var(--mono);color:var(--faint);cursor:pointer}
+.ab button+button{border-left:1px solid var(--line)}
+.ab button[aria-pressed="true"]{color:var(--accent-ink);background:var(--accent)}
+.power{width:38px;height:38px;border-radius:50%;border:0;display:grid;place-items:center;background:var(--raise);box-shadow:inset 0 0 0 1px var(--line);color:var(--faint);cursor:pointer}
+.power[aria-pressed="true"]{color:var(--accent);box-shadow:inset 0 0 0 1.5px var(--accent)}
+.sep{width:1px;height:24px;background:var(--line)}
+
+.body{position:relative;min-height:0}
+.scene{position:absolute;inset:0;padding:12px 16px;display:none}
+.scene.on{display:grid}
+.mod{background:var(--module);border-radius:var(--r-mod);box-shadow:inset 0 0 0 1px var(--line);position:relative;min-width:0;min-height:0}
+.mh{height:40px;display:flex;align-items:center;gap:8px;padding:0 10px 0 14px}
+.mh h2{margin:0;font-size:12px;font-weight:600;color:var(--dim);display:flex;align-items:center;gap:8px;letter-spacing:.01em}
+.seg{display:flex;border-radius:6px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--line);flex:none}
+.seg button{height:26px;padding:0 9px;border:0;background:var(--raise);font-size:11px;font-weight:600;color:var(--faint);cursor:pointer;white-space:nowrap;display:flex;align-items:center;gap:5px}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{color:var(--text);background:var(--raise2);box-shadow:inset 0 -2px 0 var(--accent)}
+.seg .lat{font:500 10px var(--mono);color:var(--caution)}
+
+/* Sound scene */
+#sound{grid-template-columns:1fr 320px;grid-template-rows:430px 1fr;gap:12px}
+#eq{grid-column:1;grid-row:1}
+#character{grid-column:1;grid-row:2}
+#output{grid-column:2;grid-row:1/3}
+.eqview{position:relative;margin:0 14px;height:150px;border-radius:7px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}
+.eqview canvas{position:absolute;inset:0;width:100%;height:100%}
+.suggest{position:absolute;right:10px;top:8px;display:flex;align-items:center;gap:8px;font-size:11px;background:var(--module);border:1px dashed var(--caution);border-radius:6px;padding:4px 6px 4px 9px;color:var(--dim)}
+.suggest b{color:var(--text);font-weight:600}
+.faders{position:relative;margin:0 14px;height:216px}
+.fcol{position:absolute;top:0;bottom:0;width:60px;margin-left:-30px;display:flex;flex-direction:column;align-items:center}
+.fval{font:11px var(--mono);height:20px;line-height:20px;color:var(--text)}
+.fval.z{color:var(--faint)}
+.ftrack{position:relative;flex:1;width:44px;cursor:ns-resize;touch-action:none;border-radius:4px}
+.ftrack::before{content:"";position:absolute;left:21px;top:6px;bottom:6px;width:2px;background:var(--trough);border-radius:1px}
+.ftrack .tick{position:absolute;left:12px;width:20px;height:1px;background:var(--line)}
+.ftrack .tick.zero{left:8px;width:28px;background:var(--faint);opacity:.6}
+.ffill{position:absolute;left:21px;width:2px;background:var(--accent);border-radius:1px}
+.fcap{position:absolute;left:5px;width:34px;height:16px;margin-top:-8px;border-radius:4px;background:linear-gradient(180deg,#5a6068 0,#33373d 45%,#26292e 55%,#3a3e44 100%);box-shadow:0 0 0 1px #050506,0 3px 5px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.2)}
+.win[data-theme-app="light"] .fcap{background:linear-gradient(180deg,#fff 0,#e3e6e9 45%,#d3d7db 55%,#eceef0 100%);box-shadow:0 0 0 1px #8e959c,0 2px 3px rgba(0,0,0,.25)}
+.win[data-theme-app="contrast"] .fcap{background:#000;box-shadow:0 0 0 2px #fff}
+.fcap::after{content:"";position:absolute;left:5px;right:5px;top:7px;height:2px;border-radius:1px;background:var(--accent)}
+.ftrack:focus-visible{outline:2px solid var(--focus);outline-offset:0}
+.fhz{font-size:10.5px;letter-spacing:.06em;color:var(--dim);font-weight:600;height:18px;line-height:18px}
+
+.pstrip{margin:10px 14px 0;display:none;grid-template-columns:1fr;gap:10px;align-items:start}
+.pbands{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.pband{padding:6px 7px;border-radius:6px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line);font-size:10px;cursor:pointer;border:0;text-align:left;color:var(--dim);min-height:62px}
+.pband b{display:block;color:var(--text);font:500 11px var(--mono)}
+.pband[aria-pressed="true"]{box-shadow:inset 0 0 0 1px var(--accent-line);background:var(--accent-soft)}
+.pband .dyn{color:var(--caution);font-weight:700;font-size:9.5px;letter-spacing:.06em}
+.pedit{display:grid;grid-template-columns:repeat(5,auto);gap:6px 14px;align-items:center;font-size:11px;color:var(--dim);padding:10px 12px;border-radius:7px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line)}
+.pedit .v{font:500 12px var(--mono);color:var(--text)}
+.mode-param .faders{display:none}
+.mode-param .pstrip{display:grid}
+
+.knobs{display:grid;grid-template-columns:repeat(5,1fr);padding:4px 10px 0}
+.knob{display:flex;flex-direction:column;align-items:center;gap:2px;position:relative}
+.kdial{cursor:ns-resize;touch-action:none;border-radius:50%}
+.kdial:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.kname{font-weight:600;font-size:12px;color:var(--text);margin-top:2px}
+.kval{font:11.5px var(--mono);color:var(--text)}
+.kval.z{color:var(--faint)}
+.kmode{margin-top:5px;height:20px;display:flex;align-items:center;font-size:10px;color:var(--faint)}
+.kmode .seg button{height:20px;font-size:10px;padding:0 7px}
+.corr{display:flex;align-items:center;gap:6px;font-size:10px;color:var(--faint);margin-top:5px;height:20px}
+.corr .bar{width:64px;height:4px;border-radius:2px;background:var(--trough);position:relative}
+.corr .bar i{position:absolute;top:-2px;width:2px;height:8px;background:var(--accent);border-radius:1px}
+.advbtn{height:28px;padding:0 10px;border:0;border-radius:6px;background:var(--raise);box-shadow:inset 0 0 0 1px var(--line);color:var(--dim);font-size:11.5px;font-weight:600;display:flex;align-items:center;gap:7px;cursor:pointer}
+.advbtn .n{font:500 10px var(--mono);color:var(--faint)}
+.advbtn[aria-expanded="true"]{color:var(--text);box-shadow:inset 0 0 0 1px var(--accent-line)}
+
+.rack{position:absolute;left:16px;right:348px;bottom:12px;height:404px;background:var(--module);border-radius:var(--r-mod);box-shadow:inset 0 0 0 1px var(--accent-line),0 -12px 30px rgba(0,0,0,.45);display:none;flex-direction:column;z-index:7}
+.rack.on{display:flex}
+.chain{display:flex;align-items:center;gap:4px;padding:0 14px 10px;flex-wrap:wrap}
+.stg{font-size:10.5px;padding:4px 7px;border-radius:5px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line);color:var(--faint);display:flex;align-items:center;gap:6px;white-space:nowrap}
+.stg.on{color:var(--text);box-shadow:inset 0 0 0 1px var(--accent-line)}
+.stg .l{width:5px;height:5px;border-radius:50%;background:var(--cap)}
+.stg.on .l{background:var(--accent)}
+.stg .ms{font:10px var(--mono);color:var(--faint)}
+.arrow{color:var(--faint);font-size:10px}
+.units{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:10px;padding:0 14px 14px;flex:1;min-height:0}
+.unit{border-radius:8px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line);display:flex;flex-direction:column;min-height:0}
+.uh{display:flex;align-items:center;gap:8px;padding:9px 10px 6px;font-size:11.5px;font-weight:600;color:var(--text)}
+.uh .sub{font-weight:500;color:var(--faint);font-size:10.5px}
+.tog{width:30px;height:16px;border-radius:8px;background:var(--trough);box-shadow:inset 0 0 0 1px var(--line);position:relative;flex:none;border:0;cursor:pointer;padding:0}
+.tog::after{content:"";position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:50%;background:var(--faint);transition:left .12s}
+.tog[aria-checked="true"]{background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent-line)}
+.tog[aria-checked="true"]::after{left:16px;background:var(--accent)}
+.mbgraph{margin:0 10px;height:96px;border-radius:6px;background:var(--module);box-shadow:inset 0 0 0 1px var(--line);position:relative;overflow:hidden}
+.mbgraph canvas{width:100%;height:100%;display:block}
+.minik{display:flex;justify-content:space-around;padding:8px 4px 10px;margin-top:auto}
+.minik .kname{font-size:10.5px;font-weight:600;color:var(--dim)}
+.minik .kval{font-size:10.5px}
+.ucopy{padding:10px;font-size:11px;color:var(--faint)}
+.grrow{display:flex;gap:6px;padding:6px 10px 0;font-size:10px;color:var(--faint);align-items:center}
+.grrow .gr{flex:1;height:4px;background:var(--trough);border-radius:2px;position:relative;overflow:hidden}
+.grrow .gr i{position:absolute;right:0;top:0;bottom:0;background:var(--caution)}
+
+#output{display:flex;flex-direction:column}
+.outbody{flex:1;display:grid;grid-template-columns:88px 1fr;gap:6px 12px;padding:4px 14px 14px;min-height:0}
+.meters{display:flex;gap:7px;padding-left:24px;position:relative;padding-bottom:16px}
+.mscale{position:absolute;left:0;top:0;bottom:16px;width:20px}
+.mscale span{position:absolute;right:0;font:9.5px var(--mono);color:var(--faint);transform:translateY(-50%)}
+.mcol{display:flex;flex-direction:column;align-items:center;position:relative}
+.mcol>b{position:absolute;bottom:-16px;font-size:9.5px;color:var(--dim)}
+.meter{width:12px;flex:1;border-radius:2px;background:var(--trough);position:relative;overflow:hidden}
+.meter .f{position:absolute;left:0;right:0;bottom:0;overflow:hidden}
+.meter .f::before{content:"";position:absolute;left:0;right:0;bottom:0;height:var(--mh,580px);background:linear-gradient(to top,var(--accent) 0,var(--accent) 90%,var(--caution) 90%,var(--caution) 98.3%,var(--clip) 98.3%)}
+.meter .h{position:absolute;left:0;right:0;height:2px;background:var(--text)}
+.meter.gr .f{top:0;bottom:auto;background:var(--caution)}
+.meter.gr .f::before{display:none}
+.ocol{display:flex;flex-direction:column;gap:10px;min-width:0}
+.mknob{display:flex;flex-direction:column;align-items:center}
+.reads{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:10px;color:var(--faint);letter-spacing:.06em;font-weight:600}
+.reads .num{color:var(--text);font-size:11.5px;text-align:right;letter-spacing:0;font-weight:400}
+.reads .hd{grid-column:1/3;display:flex;justify-content:space-between;align-items:center;color:var(--dim);margin-top:4px;border-top:1px solid var(--line);padding-top:6px}
+.hroom{height:6px;border-radius:3px;background:var(--trough);position:relative;overflow:hidden}
+.hroom i{position:absolute;left:0;top:0;bottom:0;background:var(--accent)}
+.orow{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--dim);white-space:nowrap}
+.orow .num{color:var(--text)}
+.scope{flex:1;display:none;flex-direction:column;gap:8px;padding:4px 14px 12px}
+.scope canvas{width:100%;aspect-ratio:1;border-radius:7px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line)}
+#output.scopeon .outbody{display:none}
+#output.scopeon .scope{display:flex}
+
+/* Routing scene */
+#routing{grid-template-columns:1.15fr 1fr;grid-template-rows:1fr 1fr;gap:12px}
+.list{padding:0 10px 8px;display:flex;flex-direction:column;gap:2px}
+.row{display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:7px;min-height:42px}
+.row.sel{background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent-line)}
+.row .t{font-size:12.5px;color:var(--text);font-weight:500}
+.row .s{font-size:10.5px;color:var(--faint);margin-top:1px}
+.radio{width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--faint);flex:none;display:grid;place-items:center;border:0;background:none;padding:0;cursor:pointer}
+.radio[aria-checked="true"]{box-shadow:inset 0 0 0 1.5px var(--accent)}
+.radio[aria-checked="true"]::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.tag{font-size:10px;font-weight:600;padding:2px 6px;border-radius:4px;color:var(--dim);box-shadow:inset 0 0 0 1px var(--line);white-space:nowrap;display:inline-flex;align-items:center;gap:4px}
+.tag.ac{color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent-line)}
+.appic{width:26px;height:26px;border-radius:6px;display:grid;place-items:center;background:var(--raise);box-shadow:inset 0 0 0 1px var(--line);color:var(--dim);font-size:9px;font-weight:700;flex:none}
+.sel2{height:26px;padding:0 8px 0 10px;border-radius:6px;display:flex;align-items:center;gap:8px;font-size:11px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line);color:var(--text);border:0;cursor:pointer;white-space:nowrap;min-width:118px;justify-content:space-between}
+.sel2 svg{color:var(--faint)}
+.mini{width:46px;height:4px;border-radius:2px;background:var(--trough);position:relative;overflow:hidden;flex:none}
+.mini i{position:absolute;left:0;top:0;bottom:0;background:var(--accent)}
+.foot{display:flex;align-items:center;gap:8px;padding:8px 14px;border-top:1px solid var(--line);font-size:11px;color:var(--faint);margin-top:auto}
+.warnline{display:flex;gap:8px;align-items:flex-start;margin:0 10px 8px;padding:7px 10px;border-radius:6px;background:var(--caution-soft);color:var(--text);font-size:11px}
+.warnline svg{color:var(--caution);flex:none;margin-top:1px}
+.corrbox{display:grid;grid-template-columns:1fr 196px;gap:12px;padding:0 14px}
+.corrbox canvas{width:100%;height:176px;border-radius:7px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:5px 10px;font-size:11px;color:var(--faint);align-content:start}
+.kv .num,.kv .tx{color:var(--text);text-align:right}
+.btn{height:30px;padding:0 14px;border-radius:6px;border:0;font-weight:600;font-size:12px;cursor:pointer;background:var(--raise);color:var(--text);box-shadow:inset 0 0 0 1px var(--line)}
+.btn.pri{background:var(--accent);color:var(--accent-ink);box-shadow:none}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;padding:0 14px}
+.opt{display:flex;align-items:center;gap:10px;padding:5px 0}
+.opt .ic{width:28px;height:28px;border-radius:6px;display:grid;place-items:center;background:var(--raise);box-shadow:inset 0 0 0 1px var(--line);color:var(--dim);flex:none}
+.opt .t{font-size:12px;color:var(--text);font-weight:500}
+.opt .s{font-size:10.5px;color:var(--faint)}
+.opt .tog{margin-left:auto}
+.evid{display:flex;gap:6px;padding:4px 14px 12px;flex-wrap:wrap}
+.ebtn{display:flex;align-items:center;gap:7px;height:30px;padding:0 10px;border-radius:6px;background:var(--raise);box-shadow:inset 0 0 0 1px var(--line);border:0;color:var(--dim);font-size:11.5px;font-weight:600;cursor:pointer}
+.subh{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);font-weight:700;padding:8px 14px 4px}
+
+.status{display:flex;align-items:center;gap:16px;padding:0 18px 0 20px;border-top:1px solid var(--line);font-size:11px;color:var(--faint);white-space:nowrap}
+.status .st{display:flex;align-items:center;gap:8px;font-weight:700;letter-spacing:.22em;font-size:10px;color:var(--text)}
+.led{width:7px;height:7px;border-radius:50%;background:var(--accent);flex:none;display:inline-block}
+.led.off{background:var(--cap)}.led.w{background:var(--caution)}.led.e{background:var(--clip)}
+.status button.lk{border:0;background:none;color:var(--dim);cursor:pointer;padding:3px 6px;border-radius:5px;font:inherit;font-family:var(--mono)}
+.status button.lk:hover{color:var(--text);background:var(--raise)}
+.status .num{color:var(--dim)}
+
+.banner{position:absolute;left:16px;right:16px;top:10px;z-index:6;display:none;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;background:var(--module);box-shadow:inset 0 0 0 1px var(--caution),0 8px 20px rgba(0,0,0,.4);font-size:12px}
+.banner.on{display:flex}
+.banner.err{box-shadow:inset 0 0 0 1px var(--clip),0 8px 20px rgba(0,0,0,.4)}
+.banner svg{color:var(--caution);flex:none}
+.banner.err svg{color:var(--clip)}
+.banner .s{color:var(--dim)}
+
+.pop{position:absolute;z-index:8;background:var(--module);border-radius:9px;box-shadow:inset 0 0 0 1px var(--line),0 16px 36px rgba(0,0,0,.55);display:none;padding:6px}
+.pop.on{display:block}
+.mi{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:6px;font-size:12px;color:var(--text);cursor:pointer}
+.mi:hover{background:var(--raise)}
+.mi .k{margin-left:auto;font:10.5px var(--mono);color:var(--faint)}
+.mi.cur{background:var(--accent-soft)}
+.msep{height:1px;background:var(--line);margin:5px 4px}
+.mhd{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);font-weight:700;padding:6px 10px 3px}
+.sheet{position:absolute;inset:0;z-index:9;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center}
+.sheet.on{display:flex}
+.sheetbox{background:var(--module);border-radius:12px;box-shadow:inset 0 0 0 1px var(--line),0 30px 60px rgba(0,0,0,.6);padding:18px 20px;width:780px;max-height:640px;overflow:auto}
+.sheetbox h3{margin:0 0 12px;font-size:14px;color:var(--text);display:flex;align-items:center;gap:10px}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:0 22px}
+.keys div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line);font-size:11.5px;color:var(--dim)}
+kbd{font:10.5px var(--mono);background:var(--raise2);color:var(--text);border-radius:4px;padding:1px 5px;box-shadow:inset 0 -1px 0 var(--line),inset 0 0 0 1px var(--line);white-space:nowrap}
+.tip{position:absolute;z-index:20;pointer-events:none;background:var(--tip);color:var(--tip-text);border-radius:7px;padding:8px 11px;font-size:11px;line-height:1.35;box-shadow:0 8px 20px rgba(0,0,0,.45);max-width:250px;display:none}
+.tip.on{display:block}
+.tip b{display:block;font-size:11.5px;margin-bottom:2px}
+.tip kbd{background:rgba(127,127,127,.18);color:inherit;box-shadow:none;margin-left:4px}
+.tip .rq{display:block;margin-top:4px;font:10px var(--mono);opacity:.65}
+.toast{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);z-index:12;background:var(--tip);color:var(--tip-text);padding:7px 12px;border-radius:7px;font-size:11.5px;display:none}
+.toast.on{display:block}
+
+.panel{background:#0f1113;border:1px solid #1d2125;border-radius:10px;padding:12px;color:#c9ced4;font-size:12px}
+.panel h4{margin:0 0 8px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#8d939b}
+.panel .mi{color:#e6e8eb}
+.panel .msep{background:#1d2125}
+.tray{width:250px}
+.firstrun{width:400px}
+.firstrun ol{margin:0;padding-left:18px;color:#aeb4bb;line-height:1.7}
+
+/* plan tags */
+.plan [data-plan]:not(.suggest):not(.pop){position:relative}
+.plan [data-plan]::before{content:"";position:absolute;inset:-2px;border:1px dashed var(--tagc,var(--tag-plan));border-radius:6px;pointer-events:none;z-index:3}
+.plan [data-plan]::after{content:attr(data-plan);position:absolute;top:-7px;right:-4px;z-index:5;font:600 8.5px/1 var(--mono);letter-spacing:0;padding:2px 4px;border-radius:3px;background:var(--tagc,var(--tag-plan));color:#06090b;white-space:nowrap;pointer-events:none;text-transform:none}
+[data-st="built"]{--tagc:var(--tag-built)}
+[data-st="next"]{--tagc:var(--tag-next)}
+[data-st="planned"]{--tagc:var(--tag-plan)}
+[data-st="inv"]{--tagc:var(--tag-inv)}
+.plan .eqview,.plan .mbgraph{overflow:visible}
+.builtonly [data-st]:not([data-st="built"]){display:none!important}
+@media (prefers-reduced-motion: reduce){.tog::after{transition:none}}
+</style>
+
+<div class="review" role="region" aria-label="Review controls">
+  <h1>SoniX.Pro Studio <span>design v3.0 · whole planned app · 21 Nov 2026</span></h1>
+  <div class="rgroup"><label>Scene</label><div class="rseg" id="rScene"><button data-v="sound" aria-pressed="true">Sound</button><button data-v="routing" aria-pressed="false">Routing</button></div></div>
+  <div class="rgroup"><label>State</label><div class="rseg" id="rState"><button data-v="active" aria-pressed="true">Active</button><button data-v="bypassed" aria-pressed="false">Bypassed</button><button data-v="off" aria-pressed="false">Off</button><button data-v="waiting" aria-pressed="false">Waiting</button><button data-v="error" aria-pressed="false">Error</button></div></div>
+  <div class="rgroup"><label>Theme</label><div class="rseg" id="rTheme"><button data-v="dark" aria-pressed="true">Dark</button><button data-v="light" aria-pressed="false">Light</button><button data-v="contrast" aria-pressed="false">Contrast</button></div></div>
+  <div class="rgroup"><label>Show</label><div class="rseg" id="rShow"><button data-v="full" aria-pressed="true">Full plan</button><button data-v="tags" aria-pressed="false">Plan tags</button><button data-v="built" aria-pressed="false">Built today</button></div></div>
+  <div class="legend"><span><i style="background:var(--tag-built)"></i>Built (S05, S06)</span><span><i style="background:var(--tag-next)"></i>Next (S07, S14, S17, S18)</span><span><i style="background:var(--tag-plan)"></i>Planned later</span><span><i style="background:var(--tag-inv)"></i>Investigation</span></div>
+</div>
+
+<div class="stage">
+<div class="win" id="win" data-theme-app="dark" role="application" aria-label="SoniX.Pro">
+
+  <header class="hdr">
+    <div class="brand" aria-label="SoniX.Pro">
+      <svg width="26" height="26" viewBox="0 0 512 512" aria-hidden="true"><rect x="16" y="16" width="480" height="480" rx="112" fill="#101214" stroke="#2a2f35" stroke-width="8"/><g fill="none" stroke="#62D6EE" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"><path d="M48,256 H84 C116,256 122,190 148,190 C166,190 174,222 192,222 C214,222 224,140 256,140 C288,140 298,222 320,222 C338,222 346,190 364,190 C390,190 396,256 428,256 H464"/><path d="M48,256 H84 C116,256 122,190 148,190 C166,190 174,222 192,222 C214,222 224,140 256,140 C288,140 298,222 320,222 C338,222 346,190 364,190 C390,190 396,256 428,256 H464" transform="matrix(1 0 0 -1 0 512)"/></g></svg>
+      <span class="w"><b>SONIX</b>PRO</span>
+    </div>
+    <div class="scenes" role="tablist" aria-label="Scene" data-plan="S05.15" data-st="built">
+      <button role="tab" id="tabSound" aria-selected="true" aria-controls="sound" data-tip="Shape the sound|Equalizer, character and output.|Ctrl+1"><i data-i="sliders"></i>Sound</button>
+      <button role="tab" id="tabRouting" aria-selected="false" aria-controls="routing" data-tip="Outputs, apps and behaviour|Where audio goes and how the app behaves.|Ctrl+2"><i data-i="route"></i>Routing</button>
+    </div>
+    <div class="preset">
+      <button class="ib sm" data-tip="Previous preset||Alt+←" aria-label="Previous preset" data-plan="S06" data-st="built"><i data-i="chevL"></i></button>
+      <button class="pdisp" id="pdisp" aria-haspopup="menu" aria-expanded="false" data-tip="Presets|Save as, rename, import, export and the library." data-plan="S06" data-st="built">
+        <span class="nm" id="pname">Late film</span><span class="ed" aria-label="edited"></span>
+        <span class="g"></span>
+        <span class="chip" data-plan="R19·S15" data-st="planned" data-tip="Device layer|Correction for this output sits under your preset and changes when you switch devices."><i data-i="layers" data-s="12"></i>M50x · OPRA</span>
+        <i data-i="chevD" data-s="12"></i>
+      </button>
+      <button class="ib sm" data-tip="Next preset||Alt+→" aria-label="Next preset" data-plan="S06" data-st="built"><i data-i="chevR"></i></button>
+    </div>
+    <div class="g"></div>
+    <div class="ab" role="group" aria-label="Compare slots" data-plan="S07.04" data-st="next">
+      <button id="abA" aria-pressed="true" data-tip="Slot A|Edits go to the lit slot.|A">A</button>
+      <button id="abB" aria-pressed="false" data-tip="Slot B|A second version to compare against A.|A">B</button>
+    </div>
+    <button class="ib" id="btnMatch" aria-pressed="true" aria-label="Fair compare, on" data-tip="Fair compare|Processed and bypassed sound play at the same loudness, so louder never fools your ears.|M" data-plan="R07·S07.04" data-st="next"><i data-i="match"></i><span class="lit"></span></button>
+    <button class="ib" id="btnBypass" aria-pressed="false" aria-label="Bypass, off" data-tip="Hear the original|Dry sound through the same route. Nothing is re-routed.|B" data-plan="S05.08" data-st="built"><i data-i="bypass"></i><span class="lit"></span></button>
+    <button class="ib" aria-label="Save preset" data-tip="Save preset||Ctrl+S" data-plan="S06" data-st="built"><i data-i="save"></i></button>
+    <span class="sep"></span>
+    <button class="power" id="btnPower" aria-pressed="true" aria-label="SoniX.Pro on" data-tip="Turn SoniX.Pro on or off|Off returns every app to its normal output.|Ctrl+E" data-plan="S05.03" data-st="built"><i data-i="power" data-s="18"></i></button>
+    <button class="ib sm" id="btnMenu" aria-label="Menu" aria-haspopup="menu" data-tip="Menu|Preferences, shortcuts, about, quit." data-plan="S05.09" data-st="built"><i data-i="menu"></i></button>
+  </header>
+
+  <div class="body" id="body">
+    <div class="banner" id="banner" role="status"><i data-i="warning"></i><span id="bannerT"></span><span class="g"></span><button class="btn" id="bannerB">Retry</button></div>
+
+    <section class="scene on" id="sound" role="tabpanel" aria-labelledby="tabSound">
+      <div class="mod" id="eq">
+        <div class="mh">
+          <h2><i data-i="wave" data-s="14"></i>Equalizer</h2>
+          <div class="seg" role="group" aria-label="Equalizer view" data-plan="R41·S22" data-st="planned">
+            <button id="vGraphic" aria-pressed="true" data-tip="Graphic|Ten faders, one per octave. The default view.|V">Graphic</button>
+            <button id="vParam" aria-pressed="false" data-tip="Parametric|Up to 16 bands you drag on the curve, with shelves, passes and notch.|V">Parametric</button>
+          </div>
+          <div class="seg" role="group" aria-label="Phase mode" data-plan="R25·S22" data-st="planned">
+            <button aria-pressed="true" data-tip="Low latency|The standard filters. Best for video, games and calls.">Low latency</button>
+            <button aria-pressed="false" data-tip="Music mode|Same curve with no phase shift. Adds delay, so use it for music only.">Music <span class="lat">+43 ms</span></button>
+          </div>
+          <span class="g"></span>
+          <div class="seg" role="group" aria-label="Channels" data-plan="R14·S12" data-st="planned">
+            <button aria-pressed="true" data-tip="Both channels|Edits apply to left and right together."><i data-i="link" data-s="12"></i>L R</button>
+            <button aria-pressed="false" data-tip="Left only|Edit the left channel on its own.">L</button>
+            <button aria-pressed="false" data-tip="Right only|Edit the right channel on its own.">R</button>
+          </div>
+          <button class="ib sm" id="btnAnalyser" aria-pressed="false" aria-label="Spectrum, off" data-tip="Spectrum|Live spectrum behind the curve. Off by default and costs nothing when off." data-plan="R42·S22" data-st="planned"><i data-i="spectrum"></i><span class="lit"></span></button>
+          <button class="ib sm" id="btnFlat" aria-label="Flat" data-tip="Flat|Set every band to 0 dB.|Ctrl+0" data-plan="S05.05" data-st="built"><i data-i="flat"></i></button>
+          <button class="ib sm" aria-label="Undo" data-tip="Undo||Ctrl+Z" data-plan="S05.05" data-st="built"><i data-i="undo"></i></button>
+        </div>
+        <div class="eqview" data-plan="S05.12" data-st="built">
+          <canvas id="cv" aria-hidden="true"></canvas>
+          <div class="suggest" data-plan="R39·S24 investigation" data-st="inv"><i data-i="info" data-s="13"></i><span>Suggestion: <b>−1.5 dB above 6 kHz</b></span><button class="btn" style="height:22px;padding:0 8px;font-size:10.5px">Preview</button><button class="ib sm" style="width:22px;height:22px" aria-label="Dismiss"><i data-i="close" data-s="11"></i></button></div>
+        </div>
+        <div class="faders" id="faders" role="group" aria-label="Equalizer bands" data-plan="S05.05" data-st="built"></div>
+        <div class="pstrip" data-plan="R41 R26·S22 S19" data-st="planned">
+          <div class="pbands" id="pbands"></div>
+          <div class="pedit" id="pedit"></div>
+        </div>
+      </div>
+
+      <div class="mod" id="character">
+        <div class="mh">
+          <h2><i data-i="dial" data-s="14"></i>Character</h2>
+          <span class="g"></span>
+          <button class="advbtn" id="btnAdv" aria-expanded="false" aria-controls="rack" data-tip="Advanced|Multiband, de-esser and soft clip, plus the signal chain with each stage's delay.|Alt+A" data-plan="R27 R31 R36·S19 S20" data-st="planned"><i data-i="rack" data-s="13"></i>Advanced <span class="n">3</span><i data-i="chevU" data-s="11"></i></button>
+        </div>
+        <div class="knobs" id="knobs" data-plan="S05.13" data-st="built"></div>
+      </div>
+
+      <div class="mod" id="output">
+        <div class="mh">
+          <h2><i data-i="speaker" data-s="14"></i>Output</h2>
+          <span class="g"></span>
+          <div class="seg" role="group" aria-label="Output view" data-plan="R42 R32·S22 S21" data-st="planned">
+            <button id="oMeters" aria-pressed="true" data-tip="Meters|Level, loudness and gain reduction.">Meters</button>
+            <button id="oScope" aria-pressed="false" data-tip="Phase scope|Stereo image and mono safety. Off by default.|S">Scope</button>
+          </div>
+        </div>
+        <div class="outbody">
+          <div class="meters" data-plan="S05.07" data-st="built">
+            <div class="mscale" id="mscale"></div>
+            <div class="mcol"><div class="meter" id="mL"><div class="f"></div><div class="h"></div></div><b>L</b></div>
+            <div class="mcol"><div class="meter" id="mR"><div class="f"></div><div class="h"></div></div><b>R</b></div>
+            <div class="mcol" data-plan="S07.05" data-st="next"><div class="meter gr" id="mG"><div class="f"></div></div><b style="color:var(--caution)">GR</b></div>
+          </div>
+          <div class="ocol">
+            <div class="mknob" id="masterk" data-plan="S05.06" data-st="built"></div>
+            <div class="reads">
+              <span>PEAK L</span><span class="num" id="rpl">−9.3</span>
+              <span>PEAK R</span><span class="num" id="rpr">−10.8</span>
+              <span data-plan="R17·S14" data-st="next">TRUE PEAK</span><span class="num" data-plan="R17·S14" data-st="next">−1.2 dBTP</span>
+              <span data-plan="S07.05" data-st="next">GR</span><span class="num" id="rgr" data-plan="S07.05" data-st="next">−1.4 dB</span>
+              <span class="hd" data-plan="R18·S14" data-st="next">LOUDNESS <button class="ib sm" style="width:20px;height:20px" aria-label="Reset integrated loudness" data-tip="Reset|Start the integrated reading again."><i data-i="refresh" data-s="11"></i></button></span>
+              <span data-plan="R18·S14" data-st="next">MOMENTARY</span><span class="num" id="rlm" data-plan="R18·S14" data-st="next">−15.8 LUFS</span>
+              <span data-plan="R18·S14" data-st="next">SHORT-TERM</span><span class="num" id="rls" data-plan="R18·S14" data-st="next">−16.4 LUFS</span>
+              <span data-plan="R18·S14" data-st="next">INTEGRATED</span><span class="num" data-plan="R18·S14" data-st="next">−16.9 LUFS</span>
+            </div>
+            <div data-plan="R17·S14" data-st="next" data-tip="Headroom|How much more boost the gain cap allows before the limiter has to work.">
+              <div class="orow" style="justify-content:space-between;margin-bottom:4px"><span>Headroom</span><span class="num">4.6 dB</span></div>
+              <div class="hroom"><i style="width:46%"></i></div>
+            </div>
+            <div class="orow" data-plan="R17·S14" data-st="next"><span>Ceiling</span><span class="g"></span>
+              <div class="seg"><button aria-pressed="false">dBFS</button><button aria-pressed="true">dBTP</button></div><span class="num">−1.0</span></div>
+            <div class="orow" data-plan="R28·S18" data-st="next" data-tip="Steady level|Keeps songs and apps near one loudness. Now adding +2.1 dB. Paused while you compare A and B.">
+              <button class="tog" role="switch" aria-checked="true" aria-label="Steady level"></button><span>Steady level</span><span class="g"></span><span class="num">−16 LUFS</span></div>
+            <div class="orow" data-plan="R43·S18" data-st="next" data-tip="Ear guard|A loudness ceiling for this output, set in Routing. Relative unless calibrated.">
+              <i data-i="ear" data-s="14"></i><span>Ear guard</span><span class="g"></span><span class="chip">M50x · −14 LUFS</span></div>
+          </div>
+        </div>
+        <div class="scope" data-plan="R42 R32·S22 S21" data-st="planned">
+          <canvas id="gonio" width="520" height="520" aria-label="Phase scope"></canvas>
+          <div class="orow"><span>Correlation</span><span class="g"></span><span class="num">+0.82</span></div>
+          <div class="corr" style="margin:0"><span>−1</span><div class="bar" style="flex:1"><i style="left:91%"></i></div><span>+1</span></div>
+          <div class="orow" style="color:var(--faint);font-size:10.5px">Mono safe. Width is clamped if this falls below −0.3.</div>
+        </div>
+      </div>
+
+      <div class="rack" id="rack" role="region" aria-label="Advanced">
+        <div class="mh"><h2><i data-i="rack" data-s="14"></i>Advanced · signal chain</h2><span class="g"></span>
+          <span class="chip" data-plan="R44·S17" data-st="next">Added 3.1 ms · CPU 2.4 %</span>
+          <button class="ib sm" id="advClose" aria-label="Close Advanced" data-tip="Close||Esc"><i data-i="close"></i></button></div>
+        <div class="chain" data-plan="R44·S17.03" data-st="next" aria-label="Signal chain">
+          <span class="stg on"><span class="l"></span>Preamp</span><span class="arrow">›</span>
+          <span class="stg on"><span class="l"></span>Correction<span class="ms">0.0</span></span><span class="arrow">›</span>
+          <span class="stg on"><span class="l"></span>EQ<span class="ms">0.0</span></span><span class="arrow">›</span>
+          <span class="stg"><span class="l"></span>Dynamic EQ</span><span class="arrow">›</span>
+          <span class="stg on"><span class="l"></span>Multiband</span><span class="arrow">›</span>
+          <span class="stg on"><span class="l"></span>De-ess</span><span class="arrow">›</span>
+          <span class="stg on"><span class="l"></span>Bass · Clarity<span class="ms">0.4</span></span><span class="arrow">›</span>
+          <span class="stg on"><span class="l"></span>Width · Crossfeed</span><span class="arrow">›</span>
+          <span class="stg"><span class="l"></span>Soft clip</span><span class="arrow">›</span>
+          <span class="stg on"><span class="l"></span>Level · Guard</span><span class="arrow">›</span>
+          <span class="stg on"><span class="l"></span>Limiter<span class="ms">1.5</span></span>
+        </div>
+        <div class="units">
+          <div class="unit" data-plan="R27·S19" data-st="planned">
+            <div class="uh"><button class="tog" role="switch" aria-checked="true" aria-label="Multiband"></button>Multiband<span class="sub">linked</span><span class="g"></span><div class="seg"><button aria-pressed="false">3</button><button aria-pressed="true">4</button><button aria-pressed="false">5</button></div></div>
+            <div class="mbgraph"><canvas id="mbcv"></canvas></div>
+            <div class="grrow"><span>LOW</span><div class="gr"><i style="width:30%"></i></div><span>MID</span><div class="gr"><i style="width:12%"></i></div><span>HIGH</span><div class="gr"><i style="width:45%"></i></div></div>
+            <div class="minik" id="mbk"></div>
+          </div>
+          <div class="unit" data-plan="R31·S19" data-st="planned">
+            <div class="uh"><button class="tog" role="switch" aria-checked="true" aria-label="De-esser"></button>De-esser<span class="sub">split band</span></div>
+            <div class="grrow" style="padding-top:2px"><span>REDUCTION</span><div class="gr"><i style="width:38%"></i></div><span class="num" style="color:var(--text)">−3.1</span></div>
+            <div class="ucopy">Acts only when sibilance rises above the rest of the voice.</div>
+            <div class="minik" id="dsk"></div>
+          </div>
+          <div class="unit" data-plan="R36·S20" data-st="planned">
+            <div class="uh"><button class="tog" role="switch" aria-checked="false" aria-label="Soft clip"></button>Soft clip<span class="sub">4× oversampled</span></div>
+            <div class="ucopy">Rounds peaks before the limiter for a denser sound. Off by default.</div>
+            <div class="minik" id="sck"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="scene" id="routing" role="tabpanel" aria-labelledby="tabRouting">
+      <div class="mod" style="display:flex;flex-direction:column">
+        <div class="mh"><h2><i data-i="speaker" data-s="14"></i>Output device</h2><span class="g"></span>
+          <button class="ib sm" aria-pressed="false" aria-label="Follow system" data-tip="Follow system|Use whatever output you pick in system settings." data-plan="S05.04" data-st="built"><i data-i="follow"></i><span class="lit"></span></button>
+          <button class="ib sm" aria-pressed="true" aria-label="Pin device, on" data-tip="Pin device|Stay on this output, even when others connect." data-plan="S05.04" data-st="built"><i data-i="pin"></i><span class="lit"></span></button></div>
+        <div class="list" role="radiogroup" aria-label="Output device" data-plan="S05.04 S06" data-st="built">
+          <div class="row sel"><button class="radio" role="radio" aria-checked="true" aria-label="UMC22 to ATH-M50x"></button><i data-i="headphones"></i>
+            <div><div class="t">UMC22 · ATH-M50x</div><div class="s num">USB · s16 · 48 kHz</div></div><span class="g"></span>
+            <span class="tag ac" data-plan="R33·S21" data-st="planned" data-tip="Crossfeed|Blends a little of each side into the other so headphones sound less split.">Crossfeed · Light</span>
+            <span class="tag" data-plan="R43·S18" data-st="next" data-tip="Ear guard|Loudness ceiling and surge guard for this output. OS volume is not touched."><i data-i="ear" data-s="11"></i>−14 LUFS</span>
+            <span class="tag" data-plan="S06" data-st="built" data-tip="Bound preset|This output loads Late film when selected.">Late film</span><i data-i="pin" data-s="13"></i></div>
+          <div class="row"><button class="radio" role="radio" aria-checked="false" aria-label="HDMI MP273"></button><i data-i="monitor"></i>
+            <div><div class="t">HDMI · MP273 E14A</div><div class="s num">s32 · 48 kHz</div></div><span class="g"></span><span class="tag">Global</span></div>
+          <div class="row"><button class="radio" role="radio" aria-checked="false" aria-label="Built-in speakers"></button><i data-i="speaker"></i>
+            <div><div class="t">Built-in Audio</div><div class="s num">s24 · 48 kHz</div></div><span class="g"></span><span class="tag">Small speakers</span></div>
+          <div class="row"><button class="radio" role="radio" aria-checked="false" aria-label="WH-1000XM4"></button><i data-i="bt"></i>
+            <div><div class="t">WH-1000XM4</div><div class="s num" data-plan="R21·S16" data-st="planned">Bluetooth · LDAC 990 kbps · A2DP</div></div><span class="g"></span><span class="tag" data-plan="R33·S21" data-st="planned">Crossfeed · Off</span></div>
+        </div>
+        <div class="warnline" data-plan="R21·S16" data-st="planned"><i data-i="warning" data-s="14"></i><span>During a call WH-1000XM4 drops to the headset profile and sounds thin. It returns to LDAC when the call ends.</span></div>
+        <div class="foot" data-plan="S05.10" data-st="built"><i data-i="info" data-s="13"></i><span>Pinned. If UMC22 disconnects, playback waits for it and nothing plays through your speakers.</span><span class="g"></span><button class="ib sm" aria-label="Retry connection" data-tip="Retry|Reconnect the audio path without restarting your player."><i data-i="refresh"></i></button></div>
+      </div>
+
+      <div class="mod" style="display:flex;flex-direction:column" data-plan="R13 R38·S11 S19" data-st="planned">
+        <div class="mh"><h2><i data-i="apps" data-s="14"></i>Apps</h2><span class="g"></span><button class="ib sm" aria-label="Add app rule" data-tip="Add a rule|Choose a preset or bypass for an app that is not playing yet."><i data-i="plus"></i></button></div>
+        <div class="list">
+          <div class="row"><span class="appic">FF</span><div><div class="t">Firefox</div><div class="s">YouTube tab playing</div></div><span class="g"></span><span class="mini"><i style="width:62%"></i></span><button class="sel2">Global preset<i data-i="chevD" data-s="11"></i></button></div>
+          <div class="row"><span class="appic">SP</span><div><div class="t">Spotify</div><div class="s">Playing</div></div><span class="g"></span><span class="mini"><i style="width:48%"></i></span><button class="sel2">Music<i data-i="chevD" data-s="11"></i></button></div>
+          <div class="row"><span class="appic">mpv</span><div><div class="t">mpv</div><div class="s">Paused</div></div><span class="g"></span><span class="mini"><i style="width:0"></i></span><button class="sel2">Night<i data-i="chevD" data-s="11"></i></button></div>
+          <div class="row"><span class="appic">DC</span><div><div class="t">Discord</div><div class="s">In a call · microphone untouched</div></div><span class="g"></span><span class="mini"><i style="width:30%"></i></span><button class="sel2">Speech<i data-i="chevD" data-s="11"></i></button></div>
+          <div class="row"><span class="appic">OBS</span><div><div class="t">OBS Studio</div><div class="s">Not playing</div></div><span class="g"></span><span class="mini"><i style="width:0"></i></span><button class="sel2">Bypass<i data-i="chevD" data-s="11"></i></button></div>
+        </div>
+        <div class="foot"><i data-i="info" data-s="13"></i><span>Apps on different presets each get their own processing path.</span></div>
+      </div>
+
+      <div class="mod" style="display:flex;flex-direction:column" data-plan="R14 R19 R20 R34·S12 S15 S23" data-st="planned">
+        <div class="mh"><h2><i data-i="headphones" data-s="14"></i>Correction</h2>
+          <div class="seg" role="group" aria-label="Correction source">
+            <button aria-pressed="true" data-tip="Headphone list|Pick your model from the OPRA list (CC BY-SA 4.0).">Model list</button>
+            <button aria-pressed="false" data-tip="AutoEQ file|Import a ParametricEQ.txt you downloaded.">AutoEQ file</button>
+            <button aria-pressed="false" data-tip="Impulse response|Load a WAV for room or speaker correction.">Impulse</button>
+          </div><span class="g"></span><span class="chip"><i data-i="layers" data-s="11"></i>Device layer · UMC22</span></div>
+        <div class="corrbox">
+          <canvas id="corrcv"></canvas>
+          <div class="kv">
+            <span>Model</span><span class="tx">ATH-M50x</span>
+            <span>Target</span><span class="tx">Harman over-ear</span>
+            <span>Filters</span><span class="num">10 · L = R</span>
+            <span>Preamp needed</span><span class="num" style="color:var(--caution)">−6.2 dB</span>
+            <span>Added delay</span><span class="num">0.0 ms</span>
+            <span>Channels</span><span class="tx">differ by &lt; 0.5 dB</span>
+            <span>Applies to</span><span class="tx">UMC22 output only</span>
+          </div>
+        </div>
+        <div style="font-size:10.5px;color:var(--faint);padding:6px 14px 0">Model list from OPRA, CC BY-SA 4.0. Measurements are not bundled.</div>
+        <div class="foot"><button class="ib sm" aria-label="Import" data-tip="Import|AutoEQ ParametricEQ.txt or an impulse-response WAV."><i data-i="import"></i></button>
+          <button class="ib sm" aria-pressed="true" aria-label="Preview, on" data-tip="Preview|Hear the correction before you apply it."><i data-i="eye"></i><span class="lit"></span></button>
+          <button class="ib sm" aria-label="Cancel" data-tip="Cancel|Go back to the previous correction."><i data-i="close"></i></button><span class="g"></span><button class="btn pri">Apply</button></div>
+      </div>
+
+      <div class="mod" style="display:flex;flex-direction:column">
+        <div class="mh"><h2><i data-i="window" data-s="14"></i>App behaviour</h2></div>
+        <div class="opts">
+          <div class="opt" data-plan="R15·S13" data-st="planned"><span class="ic"><i data-i="window"></i></span><div><div class="t">Keep running when closed</div><div class="s">Quit stays in the tray and menu.</div></div><button class="tog" role="switch" aria-checked="true" aria-label="Keep running when closed"></button></div>
+          <div class="opt" data-plan="R16·S13" data-st="planned"><span class="ic"><i data-i="restore"></i></span><div><div class="t">Restore on login</div><div class="s">Same output and preset.</div></div><button class="tog" role="switch" aria-checked="true" aria-label="Restore on login"></button></div>
+          <div class="opt" data-plan="R22·S13" data-st="planned"><span class="ic"><i data-i="tray"></i></span><div><div class="t">Show in system tray</div><div class="s">Nothing hides without it.</div></div><button class="tog" role="switch" aria-checked="true" aria-label="Show in system tray"></button></div>
+          <div class="opt" data-plan="R23·S16" data-st="planned"><span class="ic"><i data-i="keyboard"></i></span><div><div class="t">Global shortcuts</div><div class="s">Through the desktop portal.</div></div><button class="tog" role="switch" aria-checked="false" aria-label="Global shortcuts"></button></div>
+          <div class="opt" data-plan="R40·S24" data-st="planned"><span class="ic"><i data-i="book"></i></span><div><div class="t">Preset library</div><div class="s">No network until you turn it on.</div></div><button class="tog" role="switch" aria-checked="false" aria-label="Preset library"></button></div>
+          <div class="opt" data-plan="S08.04" data-st="planned"><span class="ic"><i data-i="wave"></i></span><div><div class="t">Calm meters</div><div class="s">Numbers at 4 Hz, no animation.</div></div><button class="tog" role="switch" aria-checked="false" aria-label="Calm meters"></button></div>
+        </div>
+        <div class="subh">Evidence</div>
+        <div class="evid">
+          <button class="ebtn" data-plan="S08.05" data-st="planned" data-tip="Support report|Version, graph state and timing. No audio, paths or app titles."><i data-i="report"></i>Support report</button>
+          <button class="ebtn" data-plan="R24·S16" data-st="planned" data-tip="Sound card|An image and data file of this preset's response, delay and loudness."><i data-i="card"></i>Sound card</button>
+          <button class="ebtn" data-plan="R24·S23" data-st="planned" data-tip="Measure|Play a sweep through a loopback cable and record the real response."><i data-i="sweep"></i>Measure</button>
+          <button class="ebtn" id="btnChain2" data-plan="R44·S17" data-st="next" data-tip="Chain and load|Each stage's delay and the audio thread's load.|Ctrl+I"><i data-i="cpu"></i>Chain and load</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="pop" id="presetPop" role="menu" style="left:430px;top:4px;width:330px">
+      <div class="mhd">Factory</div>
+      <div class="mi" role="menuitem">Flat</div>
+      <div class="mi" role="menuitem">Music</div>
+      <div class="mi" role="menuitem" data-plan="R38·S19" data-st="planned">Speech</div>
+      <div class="mi" role="menuitem" data-plan="R38·S19" data-st="planned">Night</div>
+      <div class="mhd">Mine</div>
+      <div class="mi cur" role="menuitem">Late film<span class="k">edited</span></div>
+      <div class="mi" role="menuitem">Bass walk</div>
+      <div class="msep"></div>
+      <div class="mhd" data-plan="R19·S15" data-st="planned">Layers</div>
+      <div class="mi" data-plan="R19·S15" data-st="planned"><i data-i="layers" data-s="13"></i>Device · M50x from OPRA<span class="k">UMC22 only</span></div>
+      <div class="mi" data-plan="R19·S15" data-st="planned"><i data-i="sliders" data-s="13"></i>Listening · Late film<span class="k">portable</span></div>
+      <div class="msep"></div>
+      <div class="mi"><i data-i="save" data-s="13"></i>Save as…<span class="k">Ctrl+Shift+S</span></div>
+      <div class="mi"><i data-i="import" data-s="13"></i>Import…</div>
+      <div class="mi"><i data-i="report" data-s="13"></i>Export…</div>
+      <div class="mi" data-plan="R40·S24" data-st="planned"><i data-i="book" data-s="13"></i>Browse library…</div>
+    </div>
+    <div class="pop" id="menuPop" role="menu" style="right:14px;top:4px;width:220px">
+      <div class="mi"><i data-i="sliders" data-s="13"></i>Preferences<span class="k">Ctrl+,</span></div>
+      <div class="mi" id="miKeys"><i data-i="keyboard" data-s="13"></i>Shortcuts<span class="k">?</span></div>
+      <div class="mi"><i data-i="info" data-s="13"></i>About SoniX.Pro</div>
+      <div class="msep"></div>
+      <div class="mi"><i data-i="power" data-s="13"></i>Quit<span class="k">Ctrl+Q</span></div>
+    </div>
+    <div class="pop" id="chainPop" role="dialog" aria-label="Latency and load" style="right:14px;bottom:6px;width:320px" data-plan="R44·S17" data-st="next">
+      <div class="mhd">Added latency per stage</div>
+      <div class="reads" style="padding:4px 10px 8px">
+        <span>CORRECTION</span><span class="num">0.0 ms</span>
+        <span>EQ · LOW LATENCY</span><span class="num">0.0 ms</span>
+        <span>BASS HARMONICS 4×</span><span class="num">0.4 ms</span>
+        <span>TRUE-PEAK LIMITER</span><span class="num">1.5 ms</span>
+        <span>GRAPH QUANTUM 64</span><span class="num">1.3 ms</span>
+        <span class="hd">TOTAL</span>
+        <span>ADDED</span><span class="num">3.1 ms</span>
+        <span>CALLBACK LOAD</span><span class="num">2.4 %</span>
+        <span>XRUNS</span><span class="num">0</span>
+      </div>
+    </div>
+
+    <div class="sheet" id="keys" role="dialog" aria-label="Keyboard shortcuts">
+      <div class="sheetbox">
+        <h3><i data-i="keyboard"></i>Keyboard shortcuts<span class="g"></span><button class="ib sm" id="keysClose" aria-label="Close"><i data-i="close"></i></button></h3>
+        <div class="keys" id="keysList"></div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="status" role="status" aria-live="polite">
+    <span class="st"><span class="led" id="led"></span><span id="stword">ACTIVE</span></span>
+    <span id="stdev">UMC22 · ATH-M50x</span>
+    <span class="num" data-plan="R35·S24" data-st="planned">s16 · 48 kHz · dither: PipeWire rectangular</span>
+    <span class="g"></span>
+    <button class="lk" id="btnChain" data-plan="R44·S17" data-st="next" data-tip="Latency and load|Click for each stage's delay.|Ctrl+I">3.1 ms · CPU 2.4 %</button>
+    <span data-plan="S05.04" data-st="built">Pinned output</span>
+  </footer>
+
+  <div class="tip" id="tip" role="tooltip"></div>
+  <div class="toast" id="toast" role="status"></div>
+</div>
+
+<div class="below">
+  <div class="panel tray" data-plan="R22·S13" data-st="planned">
+    <h4>Tray menu, outside the window</h4>
+    <div class="mi"><span class="led"></span>SoniX.Pro · Active</div>
+    <div class="mi">Turn off<span class="k">Ctrl+E</span></div>
+    <div class="mi">Bypass<span class="k">B</span></div>
+    <div class="mi">Preset · Late film ›</div>
+    <div class="mi">Open window</div>
+    <div class="msep"></div>
+    <div class="mi">Quit</div>
+  </div>
+  <div class="panel firstrun" data-plan="R40·S24" data-st="planned">
+    <h4>First run, one sheet in three steps</h4>
+    <ol>
+      <li>Pick your output. SoniX.Pro shows what is playing now.</li>
+      <li>Press Power. Listen, then press <b>B</b> to hear the original at the same loudness.</li>
+      <li>Optional: choose your headphone model for correction.</li>
+    </ol>
+  </div>
+  <div class="panel" style="flex:1;min-width:280px">
+    <h4>How to read this mock-up</h4>
+    <div style="color:#aeb4bb;line-height:1.55">Every approved control is drawn here. In the app a control stays hidden until its sprint row lands, never greyed out. <b>Plan tags</b> labels each control with its requirement and sprint. <b>Built today</b> shows only what main ships now. Drag faders, knobs and parametric nodes, hover for tooltips, and press <kbd>?</kbd> for every shortcut.</div>
+  </div>
+</div>
+<p class="note">TTox.Tech · contact@ttox.tech · www.ttox.tech · Source docs/design/studio-app.html · Spec docs/design/STUDIO-CONSOLE.md</p>
+</div>
+
+<script>
+(()=>{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const win=$('#win');
+const P={power:'M7 6.5a7 7 0 1 0 10 0M12 3v8',bypass:'M3 12h4l3-6 4 12 3-6h4M4 20L20 4',match:'M12 4v16M6 20h12M5 7h14M5 7l-2.5 6h5zM19 7l-2.5 6h5z',
+save:'M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6',undo:'M9 7L5 11l4 4M5 11h9a5 5 0 0 1 0 10h-3',flat:'M3 12h18M7 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0M17 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
+chevL:'M15 6l-6 6 6 6',chevR:'M9 6l6 6-6 6',chevD:'M6 9l6 6 6-6',chevU:'M6 15l6-6 6 6',menu:'M12 5h.01M12 12h.01M12 19h.01',layers:'M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4',
+link:'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
+headphones:'M4 16v-4a8 8 0 0 1 16 0v4M4 15h3v6H4zM17 15h3v6h-3z',monitor:'M3 5h18v11H3zM9 20h6M12 16v4',speaker:'M6 3h12v18H6zM12 15m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0M12 7.5h.01',
+follow:'M4 12h14M12 6l6 6-6 6',pin:'M9 3h6l-1 7 3 3H7l3-3zM12 13v8',refresh:'M20 12a8 8 0 1 1-2.4-5.7M20 4v5h-5',plus:'M12 5v14M5 12h14',import:'M12 3v12M7 10l5 5 5-5M4 17v3h16v-3',
+eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0',close:'M6 6l12 12M18 6L6 18',window:'M3 5h18v14H3zM3 9h18',restore:'M12 7v5l3 2M4.5 9A8 8 0 1 1 4 12M4 4v5h5',
+tray:'M3 14h18v6H3zM7 17h.01M11 17h.01',keyboard:'M3 7h18v10H3zM7 11h.01M11 11h.01M15 11h.01M8 14h8',report:'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5',card:'M3 5h18v14H3zM6 16l4-4 3 3 2-2 3 3',
+sliders:'M4 8h16M4 16h16M9 5v6M15 13v6',route:'M4 6h5a4 4 0 0 1 4 4v4a4 4 0 0 0 4 4h3M4 18h5M17 15l3 3-3 3',apps:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+wave:'M3 12h3l2-5 3 10 3-12 3 9 2-2h2',dial:'M12 12m-8 0a8 8 0 1 0 16 0a8 8 0 1 0-16 0M12 12l4-4',warning:'M12 4l9 16H3zM12 10v4M12 17h.01',info:'M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 11v6M12 7.5h.01',
+spectrum:'M4 20v-6M8 20V8M12 20v-9M16 20V5M20 20v-7',rack:'M3 5h18v6H3zM3 13h18v6H3zM7 8h.01M7 16h.01M11 8h6M11 16h6',ear:'M7 10a5 5 0 0 1 10 0c0 3-3 4-3 7a3 3 0 0 1-6 0M10 10a2 2 0 0 1 4 0',
+bt:'M7 7l10 10-5 4V3l5 4L7 17',book:'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 21V5M9 7h6',sweep:'M3 12c1.5-5 2.5-5 3.5 0s2 5 3 0 1.5-4 2.5 0 1-3 2 0 .8-2 1.5 0 .6-1 1.5 0M3 20h18',
+cpu:'M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4'};
+const svg=(n,s=16)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${n==='menu'?3:1.6}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[n]||''}"/></svg>`;
+$$('i[data-i]').forEach(e=>{e.outerHTML=svg(e.dataset.i,+(e.dataset.s||16))});
+
+const S={scene:'sound',state:'active',slot:'A',match:true,bypass:false,analyser:false,view:'graphic',adv:false,scope:false,sel:2,
+  A:{eq:[4,1.9,0,0,-1.5,-1.5,0,1.5,2.5,1],k:[6.5,0,1,7.9,10],master:1},
+  B:{eq:[2,1,0,0,0,-1,0,1,1.5,0.5],k:[4,1,1.2,5,6],master:0}};
+const cur=()=>S[S.slot];
+const F=[31,62,125,250,500,1000,2000,4000,8000,16000],FL=['31','62','125','250','500','1K','2K','4K','8K','16K'];
+const PB=[{t:'Low shelf',f:80,g:3,q:.7},{t:'Peak',f:220,g:-2,q:1.2},{t:'Peak',f:900,g:-1.5,q:1.8,dyn:true},{t:'Peak',f:3200,g:2,q:1.4},{t:'Peak',f:6500,g:-3,q:3,dyn:true},{t:'High shelf',f:11000,g:1.5,q:.7}];
+const fs=48000;
+function biq(t,fc,g,q){const w0=2*Math.PI*Math.min(fc,fs*.46)/fs,A=Math.pow(10,g/40),c=Math.cos(w0),s=Math.sin(w0),al=s/(2*q);let b0,b1,b2,a0,a1,a2;
+ if(t==='Peak'){b0=1+al*A;b1=-2*c;b2=1-al*A;a0=1+al/A;a1=-2*c;a2=1-al/A}
+ else if(t==='Low shelf'){const r=2*Math.sqrt(A)*al;b0=A*((A+1)-(A-1)*c+r);b1=2*A*((A-1)-(A+1)*c);b2=A*((A+1)-(A-1)*c-r);a0=(A+1)+(A-1)*c+r;a1=-2*((A-1)+(A+1)*c);a2=(A+1)+(A-1)*c-r}
+ else{const r=2*Math.sqrt(A)*al;b0=A*((A+1)+(A-1)*c+r);b1=-2*A*((A-1)+(A+1)*c);b2=A*((A+1)+(A-1)*c-r);a0=(A+1)-(A-1)*c+r;a1=2*((A-1)-(A+1)*c);a2=(A+1)-(A-1)*c-r}
+ return f=>{const w=2*Math.PI*f/fs,cw=Math.cos(w),c2=Math.cos(2*w),sw=Math.sin(w),s2=Math.sin(2*w);
+  const nr=b0+b1*cw+b2*c2,ni=-(b1*sw+b2*s2),dr=a0+a1*cw+a2*c2,di=-(a1*sw+a2*s2);return 10*Math.log10((nr*nr+ni*ni)/(dr*dr+di*di))}}
+const css=n=>getComputedStyle(win).getPropertyValue(n).trim();
+const fx=(f,w)=>Math.log(f/20)/Math.log(22000/20)*w;
+const xf=(x,w)=>20*Math.pow(22000/20,x/w);
+const fmtHz=f=>f>=1000?(f/1000).toFixed(f>=10000?1:2)+' kHz':f+' Hz';
+const sg=v=>(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(1);
+let t=0,frozen=false;
+
+const cv=$('#cv');
+function drawCurve(){
+  const r=cv.getBoundingClientRect(),d=2,W=r.width,H=r.height;if(!W)return;cv.width=W*d;cv.height=H*d;const x=cv.getContext('2d');x.scale(d,d);
+  const yd=g=>H/2-g/12*(H/2-10);
+  x.strokeStyle=css('--line');x.lineWidth=1;x.font='9.5px '+css('--mono');x.fillStyle=css('--faint');
+  [-12,-6,0,6,12].forEach(g=>{x.globalAlpha=g?0.6:1;x.beginPath();x.moveTo(0,yd(g)+.5);x.lineTo(W,yd(g)+.5);x.stroke()});x.globalAlpha=1;
+  [100,1000,10000].forEach(f=>{const X=fx(f,W);x.beginPath();x.moveTo(X+.5,0);x.lineTo(X+.5,H);x.stroke();x.fillText(f>=1000?f/1000+'k':f,X+4,H-6)});
+  [12,6,-6,-12].forEach(g=>x.fillText((g>0?'+':'')+g,4,yd(g)+3));
+  if(S.analyser){x.fillStyle=css('--accent-soft');x.beginPath();x.moveTo(0,H);
+    for(let i=0;i<=W;i+=3){const f=xf(i,W);const v=-3-9*Math.abs(Math.log10(f/150))+Math.sin(i*.31+t*.004)*1.6+Math.sin(i*.07)*2.2;x.lineTo(i,yd(Math.max(-12,Math.min(12,v))))}x.lineTo(W,H);x.fill()}
+  const fns=S.view==='param'?PB.map(b=>biq(b.t,b.f,b.g,b.q)):cur().eq.map((g,i)=>biq('Peak',F[i],g,1.35));
+  const ac=css('--accent');x.strokeStyle=ac;x.lineWidth=2;x.beginPath();
+  for(let i=0;i<=W;i+=1.5){const f=xf(i,W);let db=0;fns.forEach(fn=>db+=fn(f));const y=yd(Math.max(-12,Math.min(12,db)));i?x.lineTo(i,y):x.moveTo(i,y)}x.stroke();
+  x.globalAlpha=.1;x.lineTo(W,yd(0));x.lineTo(0,yd(0));x.fillStyle=ac;x.fill();x.globalAlpha=1;
+  const nodes=S.view==='param'?PB.map(b=>[b.f,b.g]):cur().eq.map((g,i)=>[F[i],g]);
+  nodes.forEach(([f,g],i)=>{const X=fx(f,W),Y=yd(g);
+    if(S.view==='param'&&PB[i].dyn){x.strokeStyle=css('--caution');x.lineWidth=1.2;x.setLineDash([2,2]);x.beginPath();x.arc(X,Y,10,0,7);x.stroke();x.setLineDash([])}
+    x.beginPath();x.arc(X,Y,S.view==='param'&&i===S.sel?6:4.5,0,7);x.fillStyle=S.view==='param'&&i===S.sel?ac:css('--well');x.fill();x.lineWidth=1.6;x.strokeStyle=ac;x.stroke();
+    if(S.view==='param'){x.fillStyle=css('--text');x.font='600 9.5px '+css('--sans');x.fillText(i+1,X-3,Y-12)}});
+}
+let drag=null;const ev=cv.parentElement;
+const nodeAt=e=>{const r=cv.getBoundingClientRect();let best=-1,bd=1e9;PB.forEach((b,i)=>{const X=fx(b.f,r.width),Y=r.height/2-b.g/12*(r.height/2-10);const d=Math.hypot(X-(e.clientX-r.left),Y-(e.clientY-r.top));if(d<bd){bd=d;best=i}});return bd<24?best:-1};
+ev.addEventListener('pointerdown',e=>{if(S.view!=='param'||e.target.closest('.suggest'))return;const n=nodeAt(e);if(n<0)return;S.sel=n;drag=n;ev.setPointerCapture(e.pointerId);renderParam();drawCurve()});
+ev.addEventListener('pointermove',e=>{if(drag===null)return;const r=cv.getBoundingClientRect();const b=PB[drag];b.f=Math.round(Math.max(20,Math.min(20000,xf(e.clientX-r.left,r.width))));b.g=Math.round(Math.max(-12,Math.min(12,(r.height/2-(e.clientY-r.top))/(r.height/2-10)*12))*10)/10;renderParam();drawCurve()});
+ev.addEventListener('pointerup',()=>drag=null);
+ev.addEventListener('wheel',e=>{if(S.view!=='param')return;e.preventDefault();const b=PB[S.sel];b.q=Math.max(.3,Math.min(10,+(b.q*(e.deltaY<0?1.1:1/1.1)).toFixed(2)));renderParam();drawCurve()},{passive:false});
+
+function renderParam(){
+  $('#pbands').innerHTML=PB.map((b,i)=>`<button class="pband" aria-pressed="${i===S.sel}" data-b="${i}"><span>${i+1} · ${b.t}</span><b>${fmtHz(b.f)}</b><b>${sg(b.g)} dB</b>${b.dyn?'<span class="dyn">DYNAMIC</span>':''}</button>`).join('')+`<button class="pband" style="display:grid;place-items:center;color:var(--faint)">+ Band</button>`;
+  const b=PB[S.sel];
+  $('#pedit').innerHTML=`<span>Type</span><span>Frequency</span><span>Gain</span><span>Q</span><span>Dynamic</span>
+   <span class="v" style="font-family:var(--sans);font-weight:600">${b.t}</span><span class="v">${fmtHz(b.f)}</span><span class="v">${sg(b.g)} dB</span><span class="v">${b.q.toFixed(2)}</span>
+   <span><button class="tog" role="switch" aria-checked="${!!b.dyn}" aria-label="Dynamic band" id="dynT"></button></span>
+   <span style="grid-column:1/6;color:var(--faint);font-size:10.5px;line-height:1.5">${b.dyn?'Dynamic: acts only when this band rises above −24 dB · attack 5 ms · release 80 ms · range −6 dB':'Drag a node on the curve. Scroll to change Q. Arrow keys move the selected node, Shift for fine steps.'}</span>`;
+  $$('.pband[data-b]').forEach(x=>x.onclick=()=>{S.sel=+x.dataset.b;renderParam();drawCurve()});
+  const d=$('#dynT');if(d)d.onclick=()=>{PB[S.sel].dyn=!PB[S.sel].dyn;renderParam();drawCurve()};
+}
+
+function buildFaders(){
+  const box=$('#faders');box.innerHTML='';const W=box.clientWidth;if(!W)return;
+  F.forEach((f,i)=>{const c=document.createElement('div');c.className='fcol';c.style.left=fx(f,W)+'px';
+    c.innerHTML=`<div class="fval num"></div><div class="ftrack" role="slider" tabindex="0" aria-label="${FL[i]} hertz" aria-valuemin="-12" aria-valuemax="12"><div class="tick zero" style="top:50%"></div>${[-12,-6,6,12].map(g=>`<div class="tick" style="top:${50-g/12*45}%"></div>`).join('')}<div class="ffill"></div><div class="fcap"></div></div><div class="fhz">${FL[i]}</div>`;
+    box.appendChild(c);
+    const tr=c.querySelector('.ftrack');
+    const set=v=>{cur().eq[i]=Math.round(Math.max(-12,Math.min(12,v))*10)/10;updFader(i);drawCurve()};
+    tr.addEventListener('pointerdown',e=>{tr.setPointerCapture(e.pointerId);const r=tr.getBoundingClientRect();const mv=q=>set((0.5-(q.clientY-r.top)/r.height)/0.45*12);mv(e);tr.onpointermove=mv;tr.onpointerup=()=>tr.onpointermove=null});
+    tr.addEventListener('wheel',e=>{e.preventDefault();set(cur().eq[i]+(e.deltaY<0?.5:-.5))},{passive:false});
+    tr.addEventListener('keydown',e=>{const st=e.shiftKey?.1:.5;const m={ArrowUp:st,ArrowRight:st,ArrowDown:-st,ArrowLeft:-st,PageUp:3,PageDown:-3}[e.key];if(m!==undefined){e.preventDefault();set(cur().eq[i]+m)}if(e.key==='Home'){e.preventDefault();set(0)}});
+    tr.addEventListener('dblclick',()=>set(0));
+  });
+  F.forEach((_,i)=>updFader(i));
+}
+function updFader(i){const c=$('#faders').children[i];if(!c)return;const g=cur().eq[i];const p=50-g/12*45;
+  c.querySelector('.fcap').style.top=p+'%';const fl=c.querySelector('.ffill');fl.style.top=Math.min(p,50)+'%';fl.style.height=Math.abs(p-50)+'%';
+  const v=c.querySelector('.fval');v.textContent=sg(g);v.classList.toggle('z',!g);const tr=c.querySelector('.ftrack');tr.setAttribute('aria-valuenow',g);tr.setAttribute('aria-valuetext',(g<0?'minus ':g>0?'plus ':'')+Math.abs(g).toFixed(1)+' decibels')}
+
+function knobSVG(v,min,max,zero,size){const a0=-135,a1=135,ang=a0+(v-min)/(max-min)*(a1-a0),az=a0+(zero-min)/(max-min)*(a1-a0);
+  const R=size/2-4,c=size/2,pt=a=>[c+R*Math.sin(a*Math.PI/180),c-R*Math.cos(a*Math.PI/180)];
+  const arc=(s,e)=>{const[x1,y1]=pt(s),[x2,y2]=pt(e);return `M${x1} ${y1}A${R} ${R} 0 ${Math.abs(e-s)>180?1:0} 1 ${x2} ${y2}`};
+  const ir=R-8,p=a=>[c+ir*.5*Math.sin(a*Math.PI/180),c-ir*.5*Math.cos(a*Math.PI/180)],q=a=>[c+ir*.9*Math.sin(a*Math.PI/180),c-ir*.9*Math.cos(a*Math.PI/180)];
+  const [lx1,ly1]=p(ang),[lx2,ly2]=q(ang);
+  return `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-hidden="true"><path d="${arc(a0,a1)}" fill="none" stroke="var(--trough)" stroke-width="3" stroke-linecap="round"/>${Math.abs(ang-az)>.5?`<path d="${arc(Math.min(az,ang),Math.max(az,ang))}" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"/>`:''}<circle cx="${c}" cy="${c}" r="${ir}" fill="var(--raise2)" stroke="var(--line)"/><circle cx="${c}" cy="${c}" r="${ir-3}" fill="none" stroke="var(--line)" stroke-dasharray="1 2.2"/><line x1="${lx1}" y1="${ly1}" x2="${lx2}" y2="${ly2}" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round"/></svg>`}
+function makeKnob(host,o){
+  const el=document.createElement('div');el.className='knob';el.innerHTML=`<div class="kdial" role="slider" tabindex="0" aria-label="${o.name}" aria-valuemin="${o.min}" aria-valuemax="${o.max}" style="width:${o.size||80}px;height:${o.size||80}px"></div><div class="kname">${o.name}</div><div class="kval num"></div>${o.extra||''}`;
+  const d=el.querySelector('.kdial');if(o.tip)d.dataset.tip=o.tip;
+  host.appendChild(el);
+  const upd=()=>{const v=o.get();d.innerHTML=knobSVG(v,o.min,o.max,o.zero??o.min,o.size||80);const kv=el.querySelector('.kval');kv.textContent=o.fmt(v);kv.classList.toggle('z',v===(o.zero??o.min));d.setAttribute('aria-valuenow',v);d.setAttribute('aria-valuetext',o.name+' '+o.fmt(v))};
+  const set=v=>{o.set(Math.round(Math.max(o.min,Math.min(o.max,v))/o.step)*o.step);upd()};
+  d.addEventListener('pointerdown',e=>{d.setPointerCapture(e.pointerId);const y0=e.clientY,v0=o.get();d.onpointermove=q=>set(v0+(y0-q.clientY)*(o.max-o.min)/(q.shiftKey?600:160));d.onpointerup=()=>d.onpointermove=null});
+  d.addEventListener('wheel',e=>{e.preventDefault();set(o.get()+(e.deltaY<0?o.step*5:-o.step*5))},{passive:false});
+  d.addEventListener('keydown',e=>{const st=e.shiftKey?o.step:o.step*5;const m={ArrowUp:st,ArrowRight:st,ArrowDown:-st,ArrowLeft:-st}[e.key];if(m!==undefined){e.preventDefault();set(o.get()+m)}if(e.key==='Home'){e.preventDefault();set(o.zero??o.min)}});
+  d.addEventListener('dblclick',()=>set(o.zero??o.min));
+  upd();return upd;
+}
+const KN=['Clarity','Ambience','Width','Dynamics','Bass'];
+const KT={Clarity:'Clarity|Lifts detail in voices and cymbals. Double-click to reset.',Ambience:'Ambience|Adds a sense of space around the music.',Width:'Width|Widens the stereo image above 120 Hz. Bass stays centred.',Dynamics:'Dynamics|Adds punch and lifts quiet detail.',Bass:'Bass|Fuller low end. Harmonic mode suits small speakers.'};
+let knobUpd=[],masterUpd=()=>{};
+function buildKnobs(){const h=$('#knobs');h.innerHTML='';knobUpd=KN.map((n,i)=>{
+  let extra='<div class="kmode">neutral at '+(n==='Width'?'1':'0')+'</div>';
+  if(n==='Bass')extra=`<div class="kmode" data-plan="R29·S20" data-st="planned"><div class="seg"><button aria-pressed="true">Tone</button><button aria-pressed="false" data-tip="Harmonic bass|Adds overtones so small speakers sound fuller without more excursion.">Harmonic</button></div></div>`;
+  if(n==='Clarity')extra=`<div class="kmode" data-plan="R30·S20" data-st="planned"><div class="seg"><button aria-pressed="true">Tone</button><button aria-pressed="false" data-tip="Harmonic clarity|Adds upper harmonics under a measured distortion ceiling.">Harmonic</button></div></div>`;
+  if(n==='Width')extra=`<div class="corr" data-plan="R32·S21" data-st="planned" data-tip="Mono safety|+1 is mono, 0 is wide, below 0 can cancel on a phone speaker."><span>corr</span><div class="bar"><i style="left:88%"></i></div><span class="num" style="color:var(--text)">+0.82</span></div>`;
+  return makeKnob(h,{name:n,min:0,max:10,step:.1,zero:n==='Width'?1:0,tip:KT[n],get:()=>cur().k[i],set:v=>cur().k[i]=v,fmt:v=>v.toFixed(1),extra})})}
+function buildMaster(){const h=$('#masterk');h.innerHTML='';masterUpd=makeKnob(h,{name:'Master',min:-20,max:12,step:.1,zero:0,size:72,tip:'Master|Output level inside SoniX.Pro. System volume is not touched.',get:()=>cur().master,set:v=>cur().master=v,fmt:v=>sg(v)+' dB'})}
+function buildRack(){
+  const mk=(id,arr)=>{const h=$(id);h.innerHTML='';arr.forEach(o=>{let v=o.v;makeKnob(h,{name:o.n,min:o.min,max:o.max,step:o.st,zero:o.min,size:50,get:()=>v,set:x=>v=x,fmt:o.f})})};
+  mk('#mbk',[{n:'Threshold',v:-24,min:-60,max:0,st:.5,f:v=>v.toFixed(1)},{n:'Ratio',v:2.5,min:1,max:10,st:.1,f:v=>v.toFixed(1)+':1'},{n:'Attack',v:12,min:1,max:100,st:1,f:v=>v+' ms'},{n:'Make-up',v:2,min:0,max:6,st:.1,f:v=>'+'+v.toFixed(1)}]);
+  mk('#dsk',[{n:'Frequency',v:6.5,min:3,max:12,st:.1,f:v=>v.toFixed(1)+'k'},{n:'Amount',v:4,min:0,max:12,st:.5,f:v=>v.toFixed(1)}]);
+  mk('#sck',[{n:'Drive',v:0,min:0,max:10,st:.1,f:v=>v.toFixed(1)},{n:'Mix',v:100,min:0,max:100,st:1,f:v=>v+'%'}]);
+}
+function drawMB(){const c=$('#mbcv');const r=c.getBoundingClientRect();if(!r.width)return;const d=2;c.width=r.width*d;c.height=r.height*d;const x=c.getContext('2d');x.scale(d,d);const W=r.width,H=r.height;
+  const xs=[120,1000,6000].map(f=>fx(f,W));const gr=[.3,.12,.45,.2];let px=0;
+  [...xs,W].forEach((X,i)=>{x.fillStyle=css('--accent-soft');x.fillRect(px+1,H*(.25+gr[i]*.5),X-px-2,H);px=X});
+  x.strokeStyle=css('--accent');x.lineWidth=1.5;xs.forEach(X=>{x.beginPath();x.moveTo(X,4);x.lineTo(X,H-4);x.stroke()});
+  x.fillStyle=css('--faint');x.font='9.5px '+css('--mono');['120','1k','6k'].forEach((s,i)=>x.fillText(s,xs[i]+4,12))}
+function drawCorr(){const c=$('#corrcv');const r=c.getBoundingClientRect();if(!r.width)return;const d=2;c.width=r.width*d;c.height=r.height*d;const x=c.getContext('2d');x.scale(d,d);const W=r.width,H=r.height;
+  const yd=g=>H/2-g/10*(H/2-8);x.strokeStyle=css('--line');x.lineWidth=1;x.beginPath();x.moveTo(0,yd(0));x.lineTo(W,yd(0));x.stroke();
+  [100,1000,10000].forEach(f=>{const X=fx(f,W);x.beginPath();x.moveTo(X+.5,0);x.lineTo(X+.5,H);x.stroke()});
+  const bands=[['Low shelf',105,5.5,.7],['Peak',190,-3,1.1],['Peak',1400,1.6,1.6],['Peak',3300,-2.4,2.2],['Peak',5600,3.8,3],['Peak',9500,-4,2],['High shelf',10000,-1.5,.7]].map(b=>biq(...b));
+  const line=(col,off,dash)=>{x.strokeStyle=col;x.lineWidth=1.8;x.setLineDash(dash);x.beginPath();for(let i=0;i<=W;i+=2){const f=xf(i,W);let db=off;bands.forEach(fn=>db+=fn(f));i?x.lineTo(i,yd(db)):x.moveTo(i,yd(db))}x.stroke();x.setLineDash([])};
+  line(css('--accent'),0,[]);line(css('--dim'),0.4,[3,3]);
+  x.font='9.5px '+css('--mono');x.fillStyle=css('--faint');x.fillText('L',W-30,14);x.fillText('R',W-30,26);x.fillStyle=css('--accent');x.fillRect(W-20,10,12,2);x.fillStyle=css('--dim');x.fillRect(W-20,22,12,2);
+  x.fillStyle=css('--faint');x.fillText('+10',4,12);x.fillText('−10',4,H-6)}
+
+const ms=$('#mscale');[0,-6,-12,-18,-24,-36,-48,-60].forEach(v=>{const s=document.createElement('span');s.textContent=v;s.style.top=(-v/60*100)+'%';ms.appendChild(s)});
+let hold=[-60,-60],holdT=[0,0];
+const red=matchMedia('(prefers-reduced-motion: reduce)');
+function meters(){
+  const live=S.state==='active'||S.state==='bypassed';
+  const lv=[0,1].map(ch=>live?-13+Math.sin(t*.0031+ch)*4+Math.sin(t*.0127+ch*2)*3+(frozen?0:(Math.random()-.5)*1.5):-60);
+  if(!live){hold=[-60,-60];}
+  ['#mL','#mR'].forEach((id,ch)=>{const m=$(id);m.style.setProperty('--mh',m.clientHeight+'px');const v=Math.max(-60,Math.min(0,lv[ch]));m.querySelector('.f').style.height=((v+60)/60*100)+'%';
+    if(v>hold[ch]||t-holdT[ch]>1500){hold[ch]=v;holdT[ch]=t}m.querySelector('.h').style.bottom=((hold[ch]+60)/60*100)+'%'});
+  const gr=live&&!S.bypass?Math.max(0,(lv[0]+19)*0.32):0;$('#mG .f').style.height=(gr/12*100)+'%';
+  return {live,gr};
+}
+let lastTxt=-1e9;
+function frame(ts){if(!frozen)t=ts||performance.now();const {live,gr}=meters();
+  if(t-lastTxt>150||frozen){lastTxt=t;$('#rpl').textContent=live?sg(+hold[0].toFixed(1)):'−∞';$('#rpr').textContent=live?sg(+hold[1].toFixed(1)):'−∞';$('#rgr').textContent=gr?'−'+gr.toFixed(1)+' dB':'0.0 dB';
+    $('#rlm').textContent=live?'−'+(16+Math.sin(t*.002)*1.2).toFixed(1)+' LUFS':'— LUFS';$('#rls').textContent=live?'−16.4 LUFS':'— LUFS';if(S.analyser&&S.scene==='sound')drawCurve();if(S.scope)drawGonio()}
+  if(!red.matches&&!frozen)requestAnimationFrame(frame);
+}
+function drawGonio(){const c=$('#gonio');const x=c.getContext('2d');const W=c.width;x.fillStyle=css('--well');x.fillRect(0,0,W,W);x.strokeStyle=css('--line');x.lineWidth=1.5;
+  x.beginPath();x.moveTo(W/2,14);x.lineTo(W/2,W-14);x.moveTo(14,W/2);x.lineTo(W-14,W/2);x.moveTo(70,70);x.lineTo(W-70,W-70);x.moveTo(W-70,70);x.lineTo(70,W-70);x.stroke();
+  x.fillStyle=css('--faint');x.font='20px '+css('--mono');x.fillText('M',W/2+8,34);x.fillText('L',62,58);x.fillText('R',W-78,58);x.fillText('S',W-36,W/2-8);
+  if(!(S.state==='active'||S.state==='bypassed'))return;
+  x.fillStyle=css('--accent');x.globalAlpha=.5;let seed=Math.floor(t/90)+7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+  for(let i=0;i<900;i++){const a=rnd()*2-1,b=a*0.78+(rnd()*2-1)*0.28;const m=(a+b)/2,sd=(a-b)/2;const sc=W*.4;x.fillRect(W/2+sd*sc*1.4,W/2-m*sc,2.4,2.4)}x.globalAlpha=1}
+
+const tip=$('#tip');let tt;
+function showTip(el){if(!el)return;const[a,b,k]=el.dataset.tip.split('|');const rq=el.closest('[data-plan]')?.dataset.plan;
+  tip.innerHTML=`<b>${a}</b>${b||''}${k?`<kbd>${k}</kbd>`:''}${rq?`<span class="rq">${rq}</span>`:''}`;tip.classList.add('on');
+  const r=el.getBoundingClientRect(),w=win.getBoundingClientRect();let L=r.left-w.left+r.width/2-tip.offsetWidth/2;L=Math.max(8,Math.min(w.width-tip.offsetWidth-8,L));
+  let T=r.bottom-w.top+8;if(T+tip.offsetHeight>w.height-8)T=r.top-w.top-tip.offsetHeight-8;tip.style.left=L+'px';tip.style.top=T+'px'}
+win.addEventListener('pointerover',e=>{const el=e.target.closest('[data-tip]');clearTimeout(tt);if(!el){tip.classList.remove('on');return}tt=setTimeout(()=>showTip(el),450)});
+win.addEventListener('pointerleave',()=>{clearTimeout(tt);tip.classList.remove('on')});
+win.addEventListener('focusin',e=>{const el=e.target.closest('[data-tip]');if(el)tt=setTimeout(()=>showTip(el),450)});
+win.addEventListener('focusout',()=>{clearTimeout(tt);tip.classList.remove('on')});
+
+function toast(m){const e=$('#toast');e.textContent=m;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),1800)}
+function pressed(g,v){$$(g+' button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v))}
+function setScene(s){S.scene=s;$('#sound').classList.toggle('on',s==='sound');$('#routing').classList.toggle('on',s==='routing');$('#tabSound').setAttribute('aria-selected',s==='sound');$('#tabRouting').setAttribute('aria-selected',s==='routing');
+  pressed('#rScene',s);if(s==='sound'){buildFaders();drawCurve();drawMB()}else drawCorr()}
+function setView(v){S.view=v;$('#eq').classList.toggle('mode-param',v==='param');$('#vGraphic').setAttribute('aria-pressed',v==='graphic');$('#vParam').setAttribute('aria-pressed',v==='param');renderParam();if(v==='graphic')buildFaders();drawCurve()}
+function setAdv(o){S.adv=o;$('#rack').classList.toggle('on',o);$('#btnAdv').setAttribute('aria-expanded',o);if(o)drawMB()}
+function setScope(o){S.scope=o;$('#output').classList.toggle('scopeon',o);$('#oMeters').setAttribute('aria-pressed',!o);$('#oScope').setAttribute('aria-pressed',o);if(o)drawGonio()}
+function setSlot(s){S.slot=s;$('#abA').setAttribute('aria-pressed',s==='A');$('#abB').setAttribute('aria-pressed',s==='B');F.forEach((_,i)=>updFader(i));knobUpd.forEach(u=>u());masterUpd();drawCurve();toast('Slot '+s+(S.match?', level matched':''))}
+function setBypass(o){if(S.state==='active'||S.state==='bypassed')setState(o?'bypassed':'active')}
+const STW={active:['ACTIVE','',''],bypassed:['BYPASSED','w','original sound, same route'],off:['OFF','off','ready, press Power to turn on'],waiting:['WAITING','w','waiting for UMC22'],error:['ERROR','e','audio service stopped']};
+function setState(s){S.state=s;pressed('#rState',s);const[w,c,extra]=STW[s];$('#stword').textContent=w;$('#led').className='led '+c;
+  $('#stdev').textContent='UMC22 · ATH-M50x'+(extra?' · '+extra:'');
+  const p=$('#btnPower');const on=s!=='off';p.setAttribute('aria-pressed',on);p.setAttribute('aria-label','SoniX.Pro '+(on?'on':'off'));
+  const by=s==='bypassed';S.bypass=by;const bb=$('#btnBypass');bb.setAttribute('aria-pressed',by);bb.setAttribute('aria-label','Bypass, '+(by?'on':'off'));
+  const bn=$('#banner');bn.classList.toggle('on',s==='waiting'||s==='error');bn.classList.toggle('err',s==='error');
+  if(s==='waiting'){$('#bannerT').innerHTML='<b>Waiting for UMC22.</b> <span class="s">Playback resumes when it returns. Nothing plays through other outputs.</span>';$('#bannerB').textContent='Choose another output'}
+  if(s==='error'){$('#bannerT').innerHTML='<b>The audio service stopped.</b> <span class="s">Your apps play normally. SoniX.Pro released its route.</span>';$('#bannerB').textContent='Reconnect'}
+  if(frozen||red.matches)frame(t)}
+
+$('#tabSound').onclick=()=>setScene('sound');$('#tabRouting').onclick=()=>setScene('routing');
+$('#vGraphic').onclick=()=>setView('graphic');$('#vParam').onclick=()=>setView('param');
+$('#btnAdv').onclick=()=>setAdv(!S.adv);$('#advClose').onclick=()=>setAdv(false);
+$('#oMeters').onclick=()=>setScope(false);$('#oScope').onclick=()=>setScope(true);
+$('#abA').onclick=()=>setSlot('A');$('#abB').onclick=()=>setSlot('B');
+$('#btnMatch').onclick=()=>{S.match=!S.match;const b=$('#btnMatch');b.setAttribute('aria-pressed',S.match);b.setAttribute('aria-label','Fair compare, '+(S.match?'on':'off'))};
+$('#btnBypass').onclick=()=>setBypass(!S.bypass);
+$('#btnPower').onclick=()=>setState(S.state==='off'?'active':'off');
+$('#btnAnalyser').onclick=()=>{S.analyser=!S.analyser;$('#btnAnalyser').setAttribute('aria-pressed',S.analyser);drawCurve()};
+$('#btnFlat').onclick=()=>{cur().eq=cur().eq.map(()=>0);F.forEach((_,i)=>updFader(i));drawCurve()};
+const pops=['#presetPop','#menuPop','#chainPop'];const closePops=()=>{pops.forEach(p=>$(p).classList.remove('on'));$('#pdisp').setAttribute('aria-expanded',false)};
+const tgl=id=>e=>{e&&e.stopPropagation();const o=!$(id).classList.contains('on');closePops();$(id).classList.toggle('on',o);if(id==='#presetPop')$('#pdisp').setAttribute('aria-expanded',o)};
+$('#pdisp').onclick=tgl('#presetPop');$('#btnMenu').onclick=tgl('#menuPop');$('#btnChain').onclick=tgl('#chainPop');$('#btnChain2').onclick=tgl('#chainPop');
+document.addEventListener('click',e=>{if(!e.target.closest('.pop'))closePops()});
+$('#miKeys').onclick=()=>{closePops();$('#keys').classList.add('on')};$('#keysClose').onclick=()=>$('#keys').classList.remove('on');
+$$('.tog').forEach(b=>{if(!b.id)b.addEventListener('click',()=>b.setAttribute('aria-checked',b.getAttribute('aria-checked')!=='true'))});
+$$('.seg').forEach(g=>{if(g.querySelector('#vGraphic,#oMeters'))return;g.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>g.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))))});
+$$('#routing .radio').forEach(r=>r.onclick=()=>{$$('#routing .radio').forEach(x=>{x.setAttribute('aria-checked',x===r);x.closest('.row').classList.toggle('sel',x===r)})});
+
+const KEYS=[['Sound scene','Ctrl+1'],['Routing scene','Ctrl+2'],['Power on or off','Ctrl+E'],['Hear the original','B'],['Fair compare','M'],['Swap A and B','A'],['Copy A to B','Ctrl+Shift+C'],
+ ['Previous preset','Alt+←'],['Next preset','Alt+→'],['Save preset','Ctrl+S'],['Save as','Ctrl+Shift+S'],['Undo / redo','Ctrl+Z / Ctrl+Shift+Z'],['Flat EQ','Ctrl+0'],
+ ['Graphic or parametric','V'],['Advanced rack','Alt+A'],['Phase scope','S'],['Speak meters','Ctrl+L'],['Latency and load','Ctrl+I'],
+ ['Fader or knob, step','↑ ↓'],['Fine step','Shift+↑ ↓'],['Fader ±3 dB','PgUp / PgDn'],['Reset control','Home'],['Preferences','Ctrl+,'],['Shortcuts','?'],['Close or cancel','Esc'],['Quit','Ctrl+Q']];
+$('#keysList').innerHTML=KEYS.map(([a,k])=>`<div><span>${a}</span><kbd>${k}</kbd></div>`).join('');
+document.addEventListener('keydown',e=>{
+  if(e.target.closest('input,textarea'))return;const k=e.key;
+  if(e.ctrlKey&&k==='1'){e.preventDefault();setScene('sound')}else if(e.ctrlKey&&k==='2'){e.preventDefault();setScene('routing')}
+  else if(e.ctrlKey&&(k==='e'||k==='E')){e.preventDefault();$('#btnPower').click()}
+  else if(e.ctrlKey&&(k==='l'||k==='L')){e.preventDefault();toast('Left '+$('#rpl').textContent+' dB, right '+$('#rpr').textContent+' dB, short-term '+$('#rls').textContent)}
+  else if(e.ctrlKey&&(k==='i'||k==='I')){e.preventDefault();tgl('#chainPop')(e)}
+  else if(e.ctrlKey&&k==='0'){e.preventDefault();$('#btnFlat').click()}
+  else if(e.altKey&&(k==='a'||k==='A')){e.preventDefault();setAdv(!S.adv)}
+  else if(e.ctrlKey||e.altKey||e.metaKey)return;
+  else if(e.target.closest('[role=slider]')&&/^Arrow|Page|Home/.test(k))return;
+  else if(k==='b'||k==='B')$('#btnBypass').click();else if(k==='m'||k==='M')$('#btnMatch').click();else if(k==='a'||k==='A')setSlot(S.slot==='A'?'B':'A');
+  else if(k==='v'||k==='V')setView(S.view==='graphic'?'param':'graphic');else if(k==='s'||k==='S')setScope(!S.scope);
+  else if(k==='?')$('#keys').classList.add('on');else if(k==='Escape'){$('#keys').classList.remove('on');closePops();setAdv(false)}
+});
+
+$$('#rScene button').forEach(b=>b.onclick=()=>setScene(b.dataset.v));
+$$('#rState button').forEach(b=>b.onclick=()=>setState(b.dataset.v));
+$$('#rTheme button').forEach(b=>b.onclick=()=>{win.dataset.themeApp=b.dataset.v;pressed('#rTheme',b.dataset.v);redraw()});
+$$('#rShow button').forEach(b=>b.onclick=()=>{document.body.classList.toggle('plan',b.dataset.v==='tags');document.body.classList.toggle('builtonly',b.dataset.v==='built');pressed('#rShow',b.dataset.v);
+  if(b.dataset.v==='built'){setView('graphic');setAdv(false);setScope(false)}redraw()});
+function redraw(){if(S.scene==='sound')buildFaders();drawCurve();drawMB();drawCorr();knobUpd.forEach(u=>u());masterUpd();if(S.scope)drawGonio()}
+
+window.studio={setScene,setState,setView,setAdv,setScope,setSlot,redraw,S,PB,tip:sel=>showTip($(sel)),
+  theme:v=>$$('#rTheme button').find(b=>b.dataset.v===v).click(),show:v=>$$('#rShow button').find(b=>b.dataset.v===v).click(),
+  analyser:o=>{S.analyser=o;$('#btnAnalyser').setAttribute('aria-pressed',o);drawCurve()},keys:o=>$('#keys').classList.toggle('on',o),pop:id=>{closePops();$(id).classList.add('on')},
+  freeze:ms=>{frozen=true;t=ms;frame(ms)}};
+
+buildKnobs();buildMaster();buildRack();renderParam();
+function start(){const h=(location.hash||'').slice(1);setScene(h==='routing'?'routing':'sound');if(h==='parametric')setView('param');if(h==='advanced')setAdv(true);if(h==='scope')setScope(true)}
+start();requestAnimationFrame(frame);
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(redraw);
+addEventListener('resize',()=>{if(S.scene==='sound'){buildFaders();drawCurve()}});
+addEventListener('hashchange',start);
+})();
+</script>

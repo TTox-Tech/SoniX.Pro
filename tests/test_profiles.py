@@ -83,3 +83,30 @@ class SchemaTest(unittest.TestCase):
         from sonix.profiles import decode
         values = dict(FLAT, EQ5=-6, Ambience=2)
         self.assertEqual(decode({"version": 1, "controls": values}), values)
+
+
+class AtomicSaveTest(unittest.TestCase):
+    """S06.02: a failed save keeps the previous preset, leaves no stray file and can be retried."""
+
+    def test_injected_failures_preserve_the_previous_preset(self):
+        from sonix.profiles import PresetExists
+        with TemporaryDirectory() as root, patch.dict(os.environ, XDG_CONFIG_HOME=root):
+            first, edit = dict(FLAT, EQ3=2), dict(FLAT, EQ3=-7, Width=3)
+            save_preset("Night", first)
+            dest = preset_dir() / "Night.json"
+            with self.assertRaises(PresetExists):
+                save_preset("Night", edit)
+            failures = {
+                "open": patch("tempfile.mkstemp", side_effect=OSError(28, "No space left on device")),
+                "write": patch("json.dump", side_effect=OSError(5, "Input/output error")),
+                "close": patch("os.fsync", side_effect=OSError(5, "Input/output error")),
+                "replace": patch("os.replace", side_effect=OSError(13, "Permission denied")),
+            }
+            for step, failure in failures.items():
+                with self.subTest(step), failure, self.assertRaisesRegex(OSError, "Could not save Night"):
+                    save_preset("Night", edit, replace=True)
+                self.assertEqual(read_preset(dest), first, step)
+                self.assertEqual(sorted(p.name for p in preset_dir().iterdir()), ["Night.json"], step)
+            save_preset("Night", edit, replace=True)  # the retry succeeds
+            self.assertEqual(read_preset(dest), edit)
+            self.assertEqual(sorted(p.name for p in preset_dir().iterdir()), ["Night.json"])

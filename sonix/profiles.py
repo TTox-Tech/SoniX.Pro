@@ -3,7 +3,7 @@ import json
 import math
 import os
 from pathlib import Path
-from tempfile import NamedTemporaryFile
+import tempfile
 
 FREQUENCIES = (31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000)
 Q = 1.35  # every band's peaking filter in the processor
@@ -98,25 +98,54 @@ def parse(text):
 def read_preset(path):
     return parse(path.read_text())
 
-def save_preset(name, values):
+class PresetExists(ValueError):
+    """A user preset of that name is already saved; saving again with replace=True replaces it."""
+
+
+def check_name(name):
     name = name.strip()
-    if not name or len(name)>64 or name.startswith(".") or any(c in "/\\" or ord(c)<32 for c in name):
+    if not name or len(name) > 64 or name.startswith(".") or any(c in "/\\" or ord(c) < 32 for c in name):
         raise ValueError("Choose a name of 1–64 characters without path separators.")
     if name in FACTORY:
         raise ValueError("Choose a different name for your own preset.")
-    directory = preset_dir()
+    return name
+
+
+def write_atomically(dest, document, replace=False):
+    """Write JSON so that `dest` holds either its previous content or the whole new document.
+
+    The document goes to a hidden temporary file in the same folder, is flushed to disk, then
+    takes the destination name in one step. Any failure leaves the previous file untouched and
+    removes the temporary file."""
+    directory = dest.parent
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-    dest = directory / (name + ".json")
-    with NamedTemporaryFile(dir=directory, mode="w", delete=False) as tmp:
-        stage = Path(tmp.name)
-        try:
-            json.dump(encode(values, name), tmp, allow_nan=False, indent=2)
+    stage = None
+    try:
+        handle, stage = tempfile.mkstemp(dir=directory, prefix=".", suffix=".tmp")
+        with os.fdopen(handle, "w") as tmp:
+            json.dump(document, tmp, allow_nan=False, indent=2)
             tmp.flush()
             os.fsync(tmp.fileno())
-            try:
-                os.link(stage, dest)
-            except FileExistsError as error:
-                raise ValueError("That preset already exists. Choose another name.") from error
+        if replace:
+            os.replace(stage, dest)
+        else:
+            os.link(stage, dest)  # fails instead of overwriting a file saved meanwhile
+        folder = os.open(directory, os.O_RDONLY)
+        try:
+            os.fsync(folder)  # the new name itself survives a power cut
         finally:
-            stage.unlink(missing_ok=True)
+            os.close(folder)
+    except FileExistsError as error:
+        raise PresetExists(f"A preset named {dest.stem} already exists.") from error
+    except OSError as error:
+        raise OSError(error.errno, f"Could not save {dest.stem}: {error.strerror or error}") from error
+    finally:
+        if stage:
+            Path(stage).unlink(missing_ok=True)
+
+
+def save_preset(name, values, replace=False):
+    """Save values as a named user preset. An existing preset is replaced only when asked."""
+    name = check_name(name)
+    write_atomically(preset_dir() / (name + ".json"), encode(values, name), replace)
     return name

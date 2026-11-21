@@ -10,6 +10,7 @@ import tempfile
 import threading
 import time
 from types import SimpleNamespace
+from unittest.mock import patch
 
 os.environ.setdefault("XDG_CONFIG_HOME", tempfile.mkdtemp())
 from sonix.profiles import LIMITS, preset_dir, read_preset  # noqa: E402
@@ -273,6 +274,28 @@ def run():
     check("S05.13 knob values round-trip through a saved preset",
           saved["Dynamics"] == 7.9 and flat == 0 and ui.sliders["Dynamics"].get_value() == 7.9
           and ui.sliders["Bass"].get_value() == 10)
+
+    # S06.02 — replace a user preset, with a failed write that keeps the edits and can be retried
+    ui.sliders["Width"].set_value(4.0)
+    ui.save_dialog()
+    dialog = next(w for w in Gtk.Window.list_toplevels() if isinstance(w, Gtk.Dialog))
+    entry = dialog.get_content_area().get_first_child()
+    message = entry.get_next_sibling()
+    check("S06.02 saving starts from the current user preset's name", entry.get_text() == "Console test")
+    dialog.response(Gtk.ResponseType.OK)
+    check("S06.02 saving over a preset asks before replacing it",
+          "Press Save again" in message.get_text() and read_preset(preset_dir() / "Console test.json")["Width"] == 1.0)
+    with patch("os.replace", side_effect=OSError(28, "No space left on device")):
+        dialog.response(Gtk.ResponseType.OK)
+    check("S06.02 a failed save says why, keeps the dialog, the edits and the stored preset",
+          "No space left" in message.get_text() and dialog.get_visible() and ui.sliders["Width"].get_value() == 4.0
+          and ui.presets.edited.get_visible()
+          and read_preset(preset_dir() / "Console test.json")["Width"] == 1.0
+          and not [p for p in preset_dir().iterdir() if p.suffix == ".tmp"])
+    dialog.response(Gtk.ResponseType.OK)
+    check("S06.02 retrying the save replaces the preset",
+          read_preset(preset_dir() / "Console test.json")["Width"] == 4.0 and not ui.presets.edited.get_visible()
+          and not any(isinstance(w, Gtk.Dialog) and w.get_visible() for w in Gtk.Window.list_toplevels()))
 
     # S05.07 — meters
     ui.meter.feed([-6.0, -20.0], 0.05)

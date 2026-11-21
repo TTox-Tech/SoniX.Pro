@@ -12,7 +12,8 @@ from gi.repository import Gdk, Gio, GLib, Gtk
 
 from .meter import FLOOR, Meters, text
 from .probe import server_info
-from .profiles import EFFECTS, FACTORY, FREQUENCIES, LIMITS, preset_dir, read_preset, save_preset
+from .profiles import (EFFECTS, FACTORY, FREQUENCIES, LIMITS, PresetExists, preset_dir, read_preset,
+                       save_preset)
 from .session import BUILD, FOLLOW, PIN, Session, command, devices, recover
 from .theme import Theme
 from .widgets import Curve, Fader, Icon, KnobControl, Meter, icon_button, signed, spoken_db, tooltip
@@ -743,22 +744,32 @@ class Studio(Gtk.ApplicationWindow):
         self.edited()
 
     def save_dialog(self, *_):
-        dialog = Gtk.Dialog(title="Save new preset", transient_for=self, modal=True)
-        entry = Gtk.Entry(placeholder_text="Preset name", max_length=64, activates_default=True)
+        current = self.presets.get_active_id()
+        user = current if current and current not in FACTORY else ""
+        dialog = Gtk.Dialog(title="Save preset", transient_for=self, modal=True)
+        entry = Gtk.Entry(placeholder_text="Preset name", max_length=64, activates_default=True, text=user)
         dialog.get_content_area().append(entry)
-        error = Gtk.Label(wrap=True)
+        error = Gtk.Label(wrap=True, max_width_chars=40)
         dialog.get_content_area().append(error)
         dialog.add_button("Cancel", Gtk.ResponseType.CANCEL)
         dialog.add_button("Save", Gtk.ResponseType.OK)
         dialog.set_default_response(Gtk.ResponseType.OK)
+        confirmed = {"name": None}  # a name the listener chose to replace by pressing Save again
+        entry.connect("changed", lambda *_: (error.set_text(""), confirmed.update(name=None)))
 
         def respond(_, response):
             if response == Gtk.ResponseType.OK:
                 name = entry.get_text().strip()
                 try:
-                    name = save_preset(name, self.values)
+                    name = save_preset(name, self.values, replace=confirmed["name"] == name)
+                except PresetExists as exc:
+                    confirmed["name"] = name
+                    error.set_text(f"{exc} Press Save again to replace it.")
+                    return
                 except (OSError, ValueError) as exc:
+                    # The dialog stays open and the edits stay in place, so Save can simply be retried.
                     error.set_text(str(exc))
+                    self.show_status(f"Preset not saved · {exc}")
                     return
                 if not self.presets.set_active_id(name):
                     self.presets.append_name(name)

@@ -1,0 +1,35 @@
+# Maintainer: TTox.Tech <contact@ttox.tech>
+# SoniX.Pro · https://www.ttox.tech
+#
+# Build from a checkout with `make arch`, which packs the tree with `git archive` and runs
+# makepkg here. The resulting package installs system-wide under /usr.
+pkgname=sonix-pro
+pkgver=0.1.0alpha1
+pkgrel=1
+pkgdesc="Linux audio studio: equalizer, effects and a clean limiter for PipeWire playback (alpha)"
+arch=('x86_64' 'aarch64')
+url="https://www.ttox.tech"
+license=('MIT')
+depends=('python' 'python-gobject' 'gtk4' 'pipewire' 'pipewire-pulse' 'wireplumber' 'libpulse' 'lilv')
+makedepends=('gcc' 'make' 'pkgconf' 'lv2')
+checkdepends=('ffmpeg')
+optdepends=('ffmpeg: render audio files with `sonix render`')
+source=("$pkgname-$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+  cd "$pkgname-$pkgver"
+  make all build/sonix-render
+}
+
+check() {
+  cd "$pkgname-$pkgver"
+  # The offline DSP, preset and CLI suites. The live audio sessions need a desktop and run in make check.
+  python -m unittest discover -s tests -p 'test_*.py'
+}
+
+package() {
+  cd "$pkgname-$pkgver"
+  make install DESTDIR="$pkgdir" PREFIX=/usr
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

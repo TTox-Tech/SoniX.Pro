@@ -53,3 +53,12 @@ check: all build/sonix-render
 	bash tests/install-check.sh
 	bash tests/routing-session.sh
 	bash tests/studio-session.sh
+
+VERSION = $(shell sed -n 's/^pkgver=//p' packaging/arch/PKGBUILD)
+.PHONY: dist arch
+dist:
+	mkdir -p build
+	git archive --format=tar.gz --prefix=sonix-pro-$(VERSION)/ -o build/sonix-pro-$(VERSION).tar.gz HEAD
+arch: dist
+	cp build/sonix-pro-$(VERSION).tar.gz packaging/arch/
+	cd packaging/arch && makepkg -f

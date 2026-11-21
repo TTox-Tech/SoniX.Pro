@@ -6,8 +6,9 @@ This guide is for every contributor and coding agent, whatever tool you use. TTo
 
 1. [docs/STATE.md](docs/STATE.md) — where the work stands now: the current sprint, row status, cloud versus hardware evidence, open PRs, pending human checks, decisions and the log.
 2. [docs/DEVELOPMENT-PLAN.md](docs/DEVELOPMENT-PLAN.md) — what to build, one row per commit, in sprint order.
-3. [docs/PRD.md](docs/PRD.md) — the product contract and quality gates.
-4. [docs/design/STUDIO-CONSOLE.md](docs/design/STUDIO-CONSOLE.md) — the window design, for any GUI work.
+3. [docs/PRD.md](docs/PRD.md) — the product contract (R01–R44) and quality gates.
+4. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — how the code is built, the real-time rules, and which files each requirement touches.
+5. [docs/design/STUDIO-CONSOLE.md](docs/design/STUDIO-CONSOLE.md) — the window design, for any GUI work.
 
 ## Rules
 

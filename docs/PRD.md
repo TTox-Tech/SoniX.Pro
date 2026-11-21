@@ -69,40 +69,61 @@ The first backend targets a PipeWire session, with WirePlumber as the initial se
 
 ## Approved additions R15–R44
 
-The owner approved these on 21 November 2026. The full contract and acceptance case for each are in the development plan ([R15–R24](DEVELOPMENT-PLAN.md#approved-requirements-r15r24), [R25–R44](DEVELOPMENT-PLAN.md#approved-requirements-r25r44)), and the method, cost and licensing notes are in the [feature research](research/FEATURE-RESEARCH.md). They are built bottom to top in the plan's [approved build order](DEVELOPMENT-PLAN.md#approved-build-order). Each keeps the R04, R05 and R09 safety rules. Each new processing stage is null-testable at its off position, reports its added latency and runs before the final limiter.
+The owner approved these on 21 November 2026 (R37 and R39 as investigations). They are built bottom to top in the plan's [approved build order](DEVELOPMENT-PLAN.md#approved-build-order). How each one is implemented is in the [architecture guide](ARCHITECTURE.md#7-implementation-guide-for-each-approved-requirement), and the method and sources are in the [feature research](research/FEATURE-RESEARCH.md).
 
-| ID | Requirement | Target release |
-|---|---|---|
-| R15 | Opt-in background mode with a visible indicator and Quit | Linux v1 |
-| R16 | Opt-in restore of route, policy and preset on launch | Linux v1 |
-| R17 | Boost cap with headroom display, and an oversampled true-peak ceiling in dBTP | Linux v1 |
-| R18 | Momentary, short-term and integrated LUFS meter (BS.1770) | Linux v1 |
-| R19 | Layered presets: device, listening and live layers | Advanced |
-| R20 | AutoEQ parametric import as a device layer, plus an OPRA model list (CC BY-SA 4.0, attributed). AutoEq results are not bundled until their licence is confirmed. | Advanced |
-| R21 | Bluetooth profile and codec display, with a headset-profile warning | Linux v1 |
-| R22 | Optional tray mirroring essential actions | Linux v1 |
-| R23 | Opt-in global shortcuts through the desktop portal | Linux v1 |
-| R24 | Measurement cards with privacy exclusions, extended by sweep measurement | Linux v1 (cards), Advanced (sweeps) |
-| R25 | Opt-in linear-phase **music mode** for the EQ, with its latency shown | Advanced |
-| R26 | Dynamic EQ on up to four bands | Advanced |
-| R27 | Multiband dynamics (3–5 bands) | Advanced |
-| R28 | Opt-in loudness normalization with a silence gate, frozen during A/B | Linux v1 |
-| R29 | Harmonic (psychoacoustic) bass mode | Advanced |
-| R30 | Harmonic clarity mode with a measured THD ceiling | Advanced |
-| R31 | Split-band de-esser | Advanced |
-| R32 | Width with centred bass and a correlation meter | Advanced |
-| R33 | Opt-in headphone crossfeed per tagged output | Advanced |
-| R34 | User impulse-response convolution | Advanced |
-| R35 | Sink format and dither report; own dither only where PipeWire has none | Advanced |
-| R36 | Oversampled soft-clip saturation, off by default | Advanced |
-| R37 | Headphone virtual speakers (**investigation**; build after a recorded decision) | Investigation |
-| R38 | Speech and Night factory presets | Advanced |
-| R39 | Local-only spectral-balance assist (**investigation**; genre classification not planned) | Investigation |
-| R40 | Opt-in curated preset library, first-run guide and AUR release | Advanced |
-| R41 | Parametric EQ editor with up to 16 bands | Advanced |
-| R42 | Optional spectrum analyser and phase scope | Advanced |
-| R43 | Per-output listening-level guard in DSP | Linux v1 |
-| R44 | Latency and engine-load readout per stage | Linux v1 |
+| Release | Requirements |
+|---|---|
+| Linux v1 | R15, R16, R17, R18, R21, R22, R23, R24 (cards), R28, R43, R44 |
+| Advanced | R19, R20, R24 (sweeps), R25, R26, R27, R29–R36, R38, R40, R41, R42 |
+| Investigation | R37, R39 |
+
+### R15–R24 · Everyday convenience
+
+**Status: approved 21 November 2026.** Each row keeps v1.0 safety rules: the route stays owned and recoverable (R04), OS volume stays with the OS (R05), and every essential action stays reachable without a tray (R09).
+
+| ID | User-visible contract | Acceptance case | Interacts with |
+|---|---|---|---|
+| R15 · Background mode | An opt-in setting keeps the engine active when the window closes. A visible indicator and an explicit Quit remain available. Default stays “closing the window quits”. | With the option on, close the window during playback: audio stays enhanced and a status surface shows Active. Quit from that surface releases the route as R04 requires. With the option off, closing behaves as Quit. | R04, R09, R22 |
+| R16 · State restore on launch | After the first run, an opt-in setting restores enabled state, output policy and active preset on launch, including login autostart. A pinned device that is absent enters Waiting rather than falling back. | Enable, choose a preset, log out and back in: the same route and response return without user action. Remove the pinned device first: launch enters Waiting and plays nothing on another endpoint. | R01, R02, R03, R08 |
+| R17 · Gain limits and true-peak limiter | Cap the combined preamp, EQ and effect boost at a configured maximum and show remaining headroom. Offer an oversampled true-peak ceiling in dBTP alongside the sample-peak limiter. | Stack maximum boosts: the cap holds and the UI reports it. Intersample-peak fixtures stay under the dBTP ceiling measured with ≥4× oversampling. Added latency is recorded separately from S01.04. | R06, S04.05, S07.05 |
+| R18 · Loudness metering | Show momentary, short-term and integrated loudness in LUFS following ITU-R BS.1770, with reset. | Calibrated EBU R128 test signals read within ±0.1 LU. Metering runs outside the audio callback and stays within the S08.06 idle budget when hidden. | R06, R07, S08.04 |
+| R19 · Layered presets | A preset can stack a device layer (correction), a listening layer (taste) and live tweaks. The UI shows each layer and the resolved result. Portable export carries listening layers only. | Switch devices: the device layer changes and the listening layer stays. Export/import on a second install reproduces the listening response. A layer edit changes only that layer. | R08, R14 |
+| R20 · AutoEQ import | Import a user-supplied AutoEQ parametric profile, preview the curve and required preamp, then apply it as a device layer. A model list comes from OPRA (CC BY-SA 4.0, attributed); AutoEq results are not bundled until their licence covers the measurements. | Import a known profile and compare rendered response per channel at 44.1/48 kHz. Unsupported filter lines are reported with their line numbers. Cancel restores the previous layer. | R14, R19, S12.02 |
+| R21 · Bluetooth codec display | For a Bluetooth output, show the active profile and codec read from PipeWire device properties. Warn when the output drops to a headset (call) profile. Display only; no codec switching. | Connect an A2DP headset: codec and profile match `pw-dump`. Start a call that switches to a headset profile: the warning appears and clears afterward. | R10 |
+| R22 · Tray | An optional StatusNotifierItem offers enable/disable, bypass, preset choice, open window and Quit. Its absence hides no function. | On a desktop with a tray host, every tray action matches the window action and engine state. On one without a host, the app starts normally and logs nothing alarming. | R09, R15, S05.09 |
+| R23 · Hotkeys | Opt-in global shortcuts for enable, bypass and next preset through the desktop GlobalShortcuts portal. No input monitoring outside the portal. | Bind each action on a Wayland session with portal support and verify the engine state change. Without portal support the setting explains why it is unavailable. | R09 |
+| R24 · Measurement cards | Export a card (image plus machine-readable data) for a preset and output: rendered frequency response, added latency, peak and loudness readings, build revision and test date. Exclude device serials, paths and app titles. | Generate a card from the deterministic fixture: values match the qualification run. Inspect the data file: excluded fields are absent. | R10, S08.05 |
+
+### R25–R44 · Sound quality expansion
+
+**Status: approved 21 November 2026**, with R37 and R39 approved as investigations. Each keeps the v1.0 safety rules (R04, R05, R09). Each new processing stage also follows three engine rules: it is neutral (null-testable) at its off position, it reports its added latency to the latency ledger (S17.03), and it runs before the final limiter, which always has the last word. Method, cost and licensing for each row are in the [research note](research/FEATURE-RESEARCH.md); the number in brackets is the idea number there.
+
+| ID | User-visible contract | Acceptance case | Interacts with |
+|---|---|---|---|
+| R25 · Linear-phase EQ mode [2] | An opt-in "music" mode applies the same EQ curve without phase shift. The UI shows its added latency. The default stays the low-latency biquad mode. | Magnitude matches the biquad curve within ±0.1 dB from 40 Hz to 18 kHz, group delay is constant within ±1 sample, and switching modes is click-free. Has an approved exception to the 20 ms latency target (v2.4); the default chain keeps the target. | R06, S04.04, R44 |
+| R26 · Dynamic EQ [3] | Up to four EQ bands can cut or boost only when their band level crosses a threshold. | Stepped tones follow the static curve within ±0.5 dB; attack and release reach 63 % within ±10 %; below threshold the band nulls against a static band. | R06, R27 |
+| R27 · Multiband dynamics [4] | A 3- to 5-band compressor with Linkwitz-Riley crossovers, linked or independent stereo detection and capped make-up gain. | Below threshold the output nulls within −80 dB; each band's static curve matches within ±0.5 dB. | R07, R17 |
+| R28 · Loudness normalization [5] | An opt-in slow loudness target (for example −16 LUFS) keeps songs and apps at a steady level, with a silence gate and a bounded correction range. Level-matched A/B freezes it while comparing. | On a fixture playlist mastered at −8, −14 and −23 LUFS, short-term output loudness is within ±1 LU of the target after 10 s. A classical excerpt moves less than 1 dB in any 2 s window. | R07, R18, R17 |
+| R29 · Psychoacoustic bass [6] | A bass mode adds controlled harmonics so small speakers sound fuller without extra low-frequency excursion. | A 50 Hz tone yields 2f–4f harmonics within ±1 dB of the design and THD above 5f below −40 dB. Zero setting nulls. Patent check recorded before release. | S07.01 |
+| R30 · Harmonic clarity [7] | A clarity mode adds upper harmonics with a measured THD ceiling. It shares the existing Clarity knob. | At maximum, THD+N on a 5 kHz tone at −12 dBFS stays at or below the ceiling; aliasing below 1 kHz stays under −90 dBFS. | S07.02 |
+| R31 · De-esser [8] | Reduces sibilance in a split band only when it exceeds the broadband level. | On a speech fixture, sibilant segments drop by the set amount ±1 dB and other segments change by less than 0.5 dB. | R27 |
+| R32 · Width with centred bass [9] | Width applies only above about 120 Hz, a correlation meter shows mono safety, and width is clamped when mono collapse is severe. | At width 1 the output nulls; side energy below the crossover is −60 dB or less; the correlation meter reads +1, 0 and −1 within ±0.02 on reference noise. | Width control |
+| R33 · Headphone crossfeed [10] | Opt-in crossfeed with three strengths, enabled per output tagged as headphones. | A left-only impulse shows the specified delay (±1 sample), corner (±10 %) and level (±0.5 dB); a centred mono signal changes by less than 0.5 dB. | R19 |
+| R34 · Convolution [12] | Load a user impulse response (room or speaker correction, or reverb) with its peak gain and preamp shown. | A unit impulse nulls better than −120 dB; a reference IR matches offline convolution within −100 dB; the S08.07 continuity run passes with a 2 s IR. | R17, R44 |
+| R35 · Output format and dither [13] | Show the sink format and the dither method in effect. Add SoniX.Pro dither only where PipeWire provides none for a supported target. | The investigation records sink format and dither per qualified distro. If added: −90 dBFS tone at 16-bit shows no distortion products above the noise floor. | R10 |
+| R36 · Soft-clip saturation [14] | An oversampled soft-clip stage with drive and mix, off by default, ahead of the limiter. | Drive 0 nulls; harmonics follow the shaper within ±1 dB; aliasing under 500 Hz below −90 dBFS on a 15 kHz tone. | R17 |
+| R37 · Headphone virtual speakers [15] | Binaural virtual speakers at ±30° from a selectable HRTF set. Investigation first. | Interaural level and time match the chosen HRIR within ±0.5 dB and ±1 sample; a matched-loudness listening panel compares it against crossfeed and bypass. | R33, R07 |
+| R38 · Speech and Night presets [16, 17] | Factory presets built from R27, R28, R30 and R31, which can be bound per app through R13. | Speech: speech-band ratio improves by the documented amount and STOI does not fall. Night: loudness range (EBU Tech 3342) falls by the documented amount and the loudest momentary loudness drops by 6 LU or more. | R13, S07.06 |
+| R39 · Spectral-balance assist [18] | Held. If pursued: a local-only suggestion of a gentle tilt correction, never applied automatically. Genre classification is not planned. | No network calls (S08.05 privacy test); the same fixture always produces the same suggestion. | R10 |
+| R40 · Curated preset library [22, 32] | An opt-in, validated index of community presets with author, licence and rendered response, plus an AUR release and a first-run guide. | A fuzzed corpus of 10,000 malformed files never crashes the app or changes the active preset; no network call happens until the library is enabled. | R08, S06.05 |
+| R41 · Parametric EQ editor [23] | A second view of the EQ with up to 16 draggable bands (peak, shelves, passes, notch) and Q handles. The graphic view stays the default. | Each filter type's drawn curve matches the measured response within ±0.25 dB; every node is keyboard- and Orca-operable; a graphic preset opens with an identical response. | R06, R20, R09 |
+| R42 · Spectrum and phase scope [24] | An optional analyser behind the EQ curve and a goniometer with the R32 correlation meter, both off by default. | A 1 kHz tone at −20 dBFS reads at 1 kHz ±1 bin and −20 dB ±0.5 dB; pink noise reads flat within ±1 dB; hidden-window cost is zero. | S08.04 |
+| R43 · Listening-level guard [27] | A per-output loudness ceiling and surge guard, applied in DSP without touching OS volume. The UI says that it is relative unless calibrated. | A −30 LUFS to 0 dBFS step is held to the ceiling within 50 ms ±10 ms; switching outputs applies the right ceiling and leaves endpoint volume unchanged. | R05, R17, R28 |
+| R44 · Latency and CPU readout [28] | Status shows total added latency and callback load; a detail panel lists each stage. | Latency matches an impulse loopback within 1 frame; callback time matches `pw-top` within ±10 %; the S08.06 idle budget holds. | R10, S08.06 |
+
+**Merged ideas.** True-peak limiting (idea 1) stays R17. AutoEQ (11) stays R20, with an optional OPRA model list added as S15.05. Per-app presets (19) stay R13. Device auto-switch (20) is delivered by S06.06. Level-matched A/B (21) stays R07. Hotkeys (25) stay R23, the tray (26) stays R22, measurement sweeps (29) extend R24, diagnostics (30) stay R10 and accessibility (31) stays R09.
+
+**Decisions recorded 21 November 2026.** All of R15–R44 are approved and placed by the plan's [build order](DEVELOPMENT-PLAN.md#approved-build-order). R20 uses the user's file plus the OPRA list, and AutoEq results are not bundled. Still open, to be settled in the named sprint: whether R15/R16 change the R01 first-launch rule or only later launches (S13); whether R17’s true-peak limiter replaces or follows the sample-peak limiter (S14); and whether R23 targets only portal-capable sessions (S16).
 
 ## Interaction and failure behaviour
 

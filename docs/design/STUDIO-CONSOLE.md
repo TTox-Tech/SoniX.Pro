@@ -2,7 +2,7 @@
 
 **Design v2.0 · 21 November 2026** · supersedes v1.0 of the same date · TTox.Tech · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)
 
-This is the final design for the SoniX.Pro desktop window. It places every planned feature on two scenes, **Sound** and **Routing**. Sound is for shaping what you hear. Routing is for choosing where audio goes and how the app behaves. The design covers the committed rows (S05–S12) and the proposed R15–R24. A proposed feature ships only after the owner approves its requirement, and until then its control stays hidden.
+This is the final design for the SoniX.Pro desktop window. It places every planned feature on two scenes, **Sound** and **Routing**. Sound is for shaping what you hear. Routing is for choosing where audio goes and how the app behaves. The design covers the committed rows (S05–S12) and R15–R24 (approved 21 November 2026). Each control appears when the row that implements it lands, and until then it stays hidden. Where the R25–R44 controls go is listed in the [architecture guide](../ARCHITECTURE.md#7-implementation-guide-for-each-approved-requirement): the Advanced disclosure in Character, knob modes, the parametric view of the Equalizer, the Output module and the Routing scene.
 
 The engine contract is unchanged. The window reads and writes the existing preset keys (`Master`, `Clarity`, `Ambience`, `Width`, `Dynamics`, `Bass`, `EQ0`–`EQ9`) inside `LIMITS`, and it reads peaks through `sonix_read_peak`. Every other readout waits for the engine row that provides it, and those rows are listed per control below.
 

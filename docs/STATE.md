@@ -1,6 +1,6 @@
 # SoniX.Pro | Project state
 
-**Updated** 2026-11-21T15:40Z · **main at** `426f386` · **Maintainer** TTox.Tech · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)
+**Updated** 2026-11-21T17:20Z · **main at** `f1a151e` · **Maintainer** TTox.Tech · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)
 
 This file is the single source of truth for *where the work stands*. Any person or coding agent, using any tool, should read it before starting and update it in the same PR as their change. The [development plan](DEVELOPMENT-PLAN.md) says *what* to build and in what order. The [PRD](PRD.md) is the product contract. This file says *what is done, what is verified, where, and what is waiting*. When this file and the plan disagree about status, this file wins. When they disagree about scope, the plan wins.
 
@@ -48,9 +48,9 @@ The cloud container is Ubuntu 24.04 with PipeWire 1.0.5 (no filter-chain LV2) an
 
 | PR | Branch | Status | Purpose |
 |---|---|---|---|
-| #20 | `research/daw-vision` | open, draft | DAW vision research and a Phase H PROPOSAL in the plan; no build rows approved |
+| — | `refactor/lean-audit` | open, draft | Lean-code review: reuse existing helpers, remove dead code, no behaviour change; findings in [CODEBASE-AUDIT.md §9](CODEBASE-AUDIT.md#9-lean-code-review-of-the-sonixpro-source-21-november-2026) |
 
-Merged: PRs #1–#19 (#19 the new logo; #16 added the research, plan v2.3 and this file; #17 recorded the approvals and build order; #18 made the docs lean and rewrote the README). `main` is the only long-lived branch.
+Merged: PRs #1–#20 (#20 the DAW vision research; #19 the new logo; #16 added the research, plan v2.3 and this file; #17 recorded the approvals and build order; #18 made the docs lean and rewrote the README). `main` is the only long-lived branch.
 
 ## Pending human checks
 
@@ -63,6 +63,7 @@ Merged: PRs #1–#19 (#19 the new logo; #16 added the research, plan v2.3 and th
 | 2026-11-21 | Owner | Read the DAW vision research and decide the eight questions in its §8 (approve as a post-v1 proposal or not) | Phase H proposal |
 | 2026-11-21 | Owner | Check the redrawn logo against the concept (`docs/images/logo-sheet.svg`) and approve or list changes | Brand PR |
 | 2026-11-21 | Owner | `CONTRIBUTING.md` was rewritten in PR #18; merge any local edits on top of it | Docs refresh |
+| 2026-11-21 | Owner | Decide the lean-review findings in CODEBASE-AUDIT.md §9: one CLI sound engine or two, a CI workflow, the stale branch and the screenshot metadata | Lean review |
 
 ## Decisions
 
@@ -144,6 +145,8 @@ Events: `merged`, `opened`, `verified-cloud`, `verified-hw`, `failed`, `blocked`
 2026-11-21T14:14Z | docs | PR #18 | merged | lean docs and role-based README on main (de64532) | owner
 2026-11-21T14:25Z | brand | PR #19 | opened | logo redrawn from the owner's concept as exact symmetric vectors; app icon, lockups, brand sheet and README header updated | TTox.Tech
 2026-11-21T15:40Z | research | PR #20 | proposed | DAW vision research (docs/research/DAW-VISION.md) and Phase H PROPOSAL in the plan: hybrid native + browser DAW on the MIT engine, starts only after S10; not approved | TTox.Tech
+2026-11-21T16:05Z | research | PR #20 | merged | DAW vision research on main (f1a151e); Phase H stays a proposal | owner
+2026-11-21T17:20Z | code | refactor/lean-audit | opened | lean-code review, no behaviour change: shared atomic write and preset path, snap and meter label helpers, dead code and unused styles removed, Readout rejects inf; cloud make check identical to main (49 unit, processor-test, 99 console/install/routing checks); studio-session needs the rig | TTox.Tech
 ```
 
 **Prepared by TTox.Tech** · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)

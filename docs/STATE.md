@@ -1,6 +1,6 @@
 # SoniX.Pro | Project state
 
-**Updated** 2026-11-21T17:30Z · **main at** `66f4fc1` · **Maintainer** TTox.Tech · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)
+**Updated** 2026-11-21T18:52Z · **main at** `7fb68bb` · **Maintainer** TTox.Tech · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)
 
 This file is the single source of truth for *where the work stands*. Any person or coding agent, using any tool, should read it before starting and update it in the same PR as their change. The [development plan](DEVELOPMENT-PLAN.md) says *what* to build and in what order. The [PRD](PRD.md) is the product contract. This file says *what is done, what is verified, where, and what is waiting*. When this file and the plan disagree about status, this file wins. When they disagree about scope, the plan wins.
 
@@ -48,9 +48,9 @@ The cloud container is Ubuntu 24.04 with PipeWire 1.0.5 (no filter-chain LV2) an
 
 | PR | Branch | Status | Purpose |
 |---|---|---|---|
-| #22 | `refactor/lean-audit` | open | Lean-code review: reuse existing helpers, remove dead code, no behaviour change; findings in [CODEBASE-AUDIT.md §9](CODEBASE-AUDIT.md#9-lean-code-review-of-the-sonixpro-source-21-november-2026) |
+| — | `fix/route-rebuild-recovery` | local | Restore owned defaults after failed rebuilds and Follow transitions; keep retry available. Physical output tests remain pending. |
 
-Merged: PRs #1–#21 (#21 the studio design v3.1; #20 the DAW vision research; #19 the new logo; #16 added the research, plan v2.3 and this file; #17 recorded the approvals and build order; #18 made the docs lean and rewrote the README). `main` is the only long-lived branch.
+Merged: PRs #1–#22 (#22 the lean-code review; #21 the studio design v3.1; #20 the DAW vision research; #19 the new logo; #16 added the research, plan v2.3 and this file; #17 recorded the approvals and build order; #18 made the docs lean and rewrote the README). `main` is the only long-lived branch.
 
 ## Pending human checks
 
@@ -151,6 +151,7 @@ Events: `merged`, `opened`, `verified-cloud`, `verified-hw`, `failed`, `blocked`
 2026-11-21T16:45Z | design | PR #21 | updated | studio design v3.1: owner asked what looked AI-ish; one faceplate, neutral chrome with one signal colour, machined knobs, LED meters, live analyser, drag-on-curve and band listen, patchbay routing; design only | TTox.Tech
 2026-11-21T17:20Z | code | refactor/lean-audit | opened | lean-code review, no behaviour change: shared atomic write and preset path, snap and meter label helpers, dead code and unused styles removed, Readout rejects inf; cloud make check identical to main (49 unit, processor-test, 99 console/install/routing checks); studio-session needs the rig | TTox.Tech
 2026-11-21T17:23Z | design | PR #21 | merged | studio design v3.1 on main (66f4fc1); GUI rows from S07 on follow it | owner
+2026-11-21T18:52Z | S03 | fix/route-rebuild-recovery | note | CachyOS make check passed on the local change: unit and processor checks, 73 console checks, install checks, private PipeWire routing including failed rebuild and Follow retry, and studio live-vs-offline checks; physical unplug and Bluetooth checks remain pending | TTox.Tech
 ```
 
 **Prepared by TTox.Tech** · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)

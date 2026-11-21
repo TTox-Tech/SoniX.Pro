@@ -152,10 +152,10 @@ class Session:
         self.start(target)
         self.wanted = True
 
-    def start(self, target, rollback=True):
+    def start(self, target):
         """Create the filter for `target`, wait for both channels and take the default output.
 
-        On failure the filter is released; with rollback the default output is returned too.
+        On failure the filter is released and any default we still own is restored.
         """
         self.target = target
         if self.library is None:
@@ -192,10 +192,12 @@ class Session:
                 raise RuntimeError("The audio server did not accept SoniX.Pro as the default output.")
             self.remember()
         except BaseException:
-            if rollback:
+            wanted = self.wanted
+            try:
                 self.close()
-            else:
-                self.release()
+            finally:
+                # A failed automatic rebuild must remain eligible for retry.
+                self.wanted = wanted
             raise
 
     def remember(self):
@@ -221,14 +223,14 @@ class Session:
             if not self.handle:
                 if self.target not in devices():
                     return "waiting"
-                self.start(self.target, rollback=False)
+                self.start(self.target)
                 return "rebuilt"
             if self.policy == FOLLOW:
                 chosen = command("pactl", "get-default-sink")
                 if chosen != self.name and chosen != self.target and chosen in devices():
                     self.previous = chosen
                     self.release()
-                    self.start(chosen, rollback=False)
+                    self.start(chosen)
                     return "moved"
             node, linked = self.graph_state()
             if node == self.node and not linked:

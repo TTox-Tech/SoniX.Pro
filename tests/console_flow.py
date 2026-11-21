@@ -3,16 +3,19 @@
 Run through tests/console-session.sh, which provides a private display.
 TTox.Tech · contact@ttox.tech · www.ttox.tech
 """
+import json
 import os
+from pathlib import Path
 import re
 import sys
 import tempfile
 import threading
 import time
 from types import SimpleNamespace
+from unittest.mock import patch
 
 os.environ.setdefault("XDG_CONFIG_HOME", tempfile.mkdtemp())
-from sonix.profiles import LIMITS, preset_dir, read_preset  # noqa: E402
+from sonix.profiles import FACTORY, LIMITS, preset_dir, read_preset  # noqa: E402
 from sonix.session import FOLLOW, PIN  # noqa: E402
 from sonix.studio import IDLE_METER_MS, NARROW, GLib, Gtk, Studio  # noqa: E402
 from gi.repository import Gdk  # noqa: E402
@@ -121,8 +124,29 @@ def word(ui):
     return ui.status_word.get_text()
 
 
+def menu_has(ui, action):
+    model = ui.menu.get_menu_model()
+    found = []
+
+    def walk(menu):
+        for i in range(menu.get_n_items()):
+            target = menu.get_item_attribute_value(i, "action", None)
+            if target:
+                found.append(target.get_string())
+            for link in ("section", "submenu"):
+                child = menu.get_item_link(i, link)
+                if child:
+                    walk(child)
+    walk(model)
+    return action in found
+
+
 def run():
     audio = Audio()
+    # S06.07 — a preset saved by the first release is waiting in the folder at start
+    fixture = Path(__file__).parent / "data" / "presets" / "Evening (format 1).json"
+    preset_dir().mkdir(parents=True, exist_ok=True)
+    (preset_dir() / "Evening.json").write_bytes(fixture.read_bytes())
     app = Gtk.Application(application_id="tech.ttox.SoniXPro.ConsoleTest")
     app.register()
     windows = []
@@ -137,6 +161,13 @@ def run():
     app.activate()
     ui = windows[0]
     until(lambda: not ui.busy and ui.output.rows)
+
+    old = json.loads(fixture.read_text())["controls"]
+    upgraded = json.loads((preset_dir() / "Evening.json").read_text())
+    ui.presets.set_active_id("Evening")
+    check("S06.07 an older preset is upgraded at start and opens with its own values",
+          upgraded["version"] == 2 and "Evening" in ui.presets.ids() and ui.values == old)
+    ui.presets.set_active_id("Flat")
 
     # S05.01 — one window, resizable, scenes scroll on a small screen
     app.activate()
@@ -274,6 +305,57 @@ def run():
           saved["Dynamics"] == 7.9 and flat == 0 and ui.sliders["Dynamics"].get_value() == 7.9
           and ui.sliders["Bass"].get_value() == 10)
 
+    # S06.02 — replace a user preset, with a failed write that keeps the edits and can be retried
+    ui.sliders["Width"].set_value(4.0)
+    ui.save_dialog()
+    dialog = next(w for w in Gtk.Window.list_toplevels() if isinstance(w, Gtk.Dialog))
+    entry = dialog.get_content_area().get_first_child()
+    message = entry.get_next_sibling()
+    check("S06.02 saving starts from the current user preset's name", entry.get_text() == "Console test")
+    dialog.response(Gtk.ResponseType.OK)
+    check("S06.02 saving over a preset asks before replacing it",
+          "Press Save again" in message.get_text() and read_preset(preset_dir() / "Console test.json")["Width"] == 1.0)
+    with patch("os.replace", side_effect=OSError(28, "No space left on device")):
+        dialog.response(Gtk.ResponseType.OK)
+    check("S06.02 a failed save says why, keeps the dialog, the edits and the stored preset",
+          "No space left" in message.get_text() and dialog.get_visible() and ui.sliders["Width"].get_value() == 4.0
+          and ui.presets.edited.get_visible()
+          and read_preset(preset_dir() / "Console test.json")["Width"] == 1.0
+          and not [p for p in preset_dir().iterdir() if p.suffix == ".tmp"])
+    dialog.response(Gtk.ResponseType.OK)
+    check("S06.02 retrying the save replaces the preset",
+          read_preset(preset_dir() / "Console test.json")["Width"] == 4.0 and not ui.presets.edited.get_visible()
+          and not any(isinstance(w, Gtk.Dialog) and w.get_visible() for w in Gtk.Window.list_toplevels()))
+
+    # S06.03 — loading a preset sets every control and sends the stored values to the engine
+    ui.presets.set_active_id("Flat")
+    until(lambda: ui.applied == ui.revision and not ui.busy)
+    ui.presets.set_active_id("Console test")
+    until(lambda: ui.applied == ui.revision and not ui.busy)
+    stored = read_preset(preset_dir() / "Console test.json")
+    sent = [c for c in audio.calls if c[0] == "update"][-1][1]
+    check("S06.03 a loaded preset sets every control and reaches the engine",
+          sent == stored and all(ui.sliders[k].get_value() == v for k, v in stored.items()))
+
+    # S06.04 — export the current sound to a portable file
+    exported = Path(tempfile.mkdtemp()) / "shared.json"
+    check("S06.04 Export writes the current sound as a portable preset",
+          ui.export_to(exported) and read_preset(exported) == ui.values
+          and json.loads(exported.read_text())["name"] == "Console test")
+    check("S06.04 the menu offers preset export", menu_has(ui, "win.export"))
+
+    # S06.05 — import a preset file, and refuse a broken one without touching the current sound
+    before = dict(ui.values)
+    broken = exported.with_name("broken.json")
+    broken.write_text('{"version": 2, "master_db": 99}')
+    check("S06.05 an invalid preset file is refused and the current sound stays",
+          ui.import_from(broken) is None and ui.values == before and "not imported" in ui.status.get_text()
+          and ui.presets.get_active_id() == "Console test")
+    check("S06.05 an imported preset is added, selected and heard",
+          ui.import_from(exported) == "Console test 2" and ui.presets.get_active_id() == "Console test 2"
+          and ui.values == read_preset(exported))
+    check("S06.05 the menu offers preset import", menu_has(ui, "win.import"))
+
     # S05.07 — meters
     ui.meter.feed([-6.0, -20.0], 0.05)
     ui.active = False  # keep read_levels from overwriting the fed values with live readings
@@ -392,6 +474,31 @@ def run():
           and ui.status_policy.get_text() == "Follow default output")
     check("S05.04 follow asks for the default output off the UI thread",
           audio.default_threads and not any(audio.default_threads))
+
+    # S06.06 — each output recalls its own preset, by its stable name, in any listing order
+    ui.power.emit("clicked")
+    until(lambda: not ui.active and not ui.busy)
+    ui.pin.set_active(True)
+    ui.output.set_active_id("alsa_output.usb-a")
+    ui.presets.set_active_id("Warm")
+    ui.output.set_active_id("alsa_output.usb-b")
+    ui.presets.set_active_id("Console test")
+    ui.output.set_active_id("alsa_output.usb-a")
+    check("S06.06 returning to an output recalls its preset", ui.presets.get_active_id() == "Warm"
+          and ui.values["Bass"] == FACTORY["Warm"]["Bass"])
+    ui.output.set_items(dict(reversed(list(OUTPUTS.items()))), "alsa_output.usb-b")
+    check("S06.06 the binding follows the output's name after the outputs are listed in another order",
+          ui.presets.get_active_id() == "Console test")
+    stored = json.loads((preset_dir().parent / "outputs.json").read_text())["presets"]
+    check("S06.06 bindings are stored by output name for the next start, apart from the presets",
+          stored["alsa_output.usb-a"] == "Warm" and stored["alsa_output.usb-b"] == "Console test"
+          and "usb" not in exported.read_text())
+    ui.sliders["EQ3"].set_value(5)
+    ui.output.set_active_id("alsa_output.usb-a")
+    check("S06.06 unsaved edits are kept when the output changes", ui.sliders["EQ3"].get_value() == 5
+          and ui.presets.get_active_id() == "Console test")
+    ui.power.emit("clicked")
+    until(lambda: ui.active and not ui.busy)
 
     # S05.09 — quit releases the session
     ui.close()

@@ -1,9 +1,7 @@
 """Equalizer magnitude response computed with the processor's own peaking filter."""
 import math
 
-from .profiles import FREQUENCIES
-
-Q = 1.35  # matches the processor's peaking filter
+from .profiles import FREQUENCIES, Q
 # The two effect knobs that are also peaking filters, as the processor tunes them:
 # knob key, centre in Hz, and dB of boost per knob step (0 to 10).
 TONE_KNOBS = (("Bass", 95, 0.85), ("Clarity", 3400, 0.7))

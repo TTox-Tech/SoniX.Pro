@@ -1,5 +1,6 @@
 """SoniX.Pro studio console: the Sound and Routing scenes. GTK stays on the UI thread."""
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 import signal
 import sys
 import time
@@ -12,7 +13,9 @@ from gi.repository import Gdk, Gio, GLib, Gtk
 
 from .meter import FLOOR, Meters, text
 from .probe import server_info
-from .profiles import EFFECTS, FACTORY, FREQUENCIES, LIMITS, preset_dir, read_preset, save_preset
+from .profiles import (EFFECTS, FACTORY, FREQUENCIES, LIMITS, PresetExists, bind_output, export_preset, import_preset,
+                       output_presets, preset_dir, upgrade_presets,
+                       read_preset, save_preset)
 from .session import BUILD, FOLLOW, PIN, Session, command, devices, recover
 from .theme import Theme
 from .widgets import Curve, Fader, Icon, KnobControl, Meter, icon_button, signed, spoken_db, tooltip
@@ -196,6 +199,9 @@ class Studio(Gtk.ApplicationWindow):
         self.audio = audio or backend()
         self.set_default_size(1280, 760)
         self.add_css_class("sonix-studio")
+        icons = Gtk.IconTheme.get_for_display(self.get_display())
+        icons.add_search_path(str(Path(__file__).resolve().parents[1] / "desktop"))  # running from source
+        self.set_icon_name("tech.ttox.SoniXPro")
         self.theme = Theme(self.get_display())
         self.session = self.audio.Session()
         self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="audio-control")
@@ -277,6 +283,7 @@ class Studio(Gtk.ApplicationWindow):
             self.scene_buttons[name] = button
             switch.append(button)
         header.append(switch)
+        upgrade_presets()  # presets from an earlier release open in the current format
         self.presets = PresetPicker(self.select_profile)
         for name in FACTORY:
             self.presets.append_name(name)
@@ -294,11 +301,15 @@ class Studio(Gtk.ApplicationWindow):
         self.power = icon_button("power", "Power", "Turn SoniX.Pro on or off.", "Ctrl+E", css="power", size=18)
         self.power.connect("clicked", self.toggle)
         menu = Gio.Menu()
+        files = Gio.Menu()
+        files.append("Import preset…", "win.import")
+        files.append("Export preset…", "win.export")
+        menu.append_section(None, files)
         menu.append("Shortcuts", "win.shortcuts")
         menu.append("About SoniX.Pro", "win.about")
         menu.append("Quit", "win.quit")
         self.menu = Gtk.MenuButton(menu_model=menu, child=Icon("menu", 16), css_classes=["flat"])
-        self.menu.set_tooltip_markup(tooltip("Menu", "Shortcuts, About and Quit."))
+        self.menu.set_tooltip_markup(tooltip("Menu", "Preset files, shortcuts, About and Quit."))
         self.menu.update_property([Gtk.AccessibleProperty.LABEL], ["Menu"])
         for child in (self.bypass, self.save, self.power, self.menu):
             header.append(child)
@@ -400,7 +411,8 @@ class Studio(Gtk.ApplicationWindow):
         return bar
 
     def install_shortcuts(self):
-        for name, handler in (("shortcuts", self.show_shortcuts), ("about", self.show_about),
+        for name, handler in (("import", self.import_dialog), ("export", self.export_dialog),
+                              ("shortcuts", self.show_shortcuts), ("about", self.show_about),
                               ("quit", lambda *_: self.close())):
             action = Gio.SimpleAction.new(name, None)
             action.connect("activate", handler)
@@ -468,7 +480,25 @@ class Studio(Gtk.ApplicationWindow):
 
     def output_changed(self):
         self.output.mark_pinned(None if self.policy() == FOLLOW else self.target())
+        self.recall_preset()
         self.show_status()
+
+    def recall_preset(self):
+        """Load the preset last chosen for the selected output, unless there are unsaved edits."""
+        output = self.target()
+        name = output_presets().get(output) if output else None
+        if (not name or name == self.presets.get_active_id() or self.presets.edited.get_visible()
+                or (name not in FACTORY and not (preset_dir() / (name + ".json")).exists())):
+            return
+        self.presets.set_active_id(name)
+
+    def remember_preset(self, name):
+        output = self.target() if hasattr(self, "output") else None
+        if output:
+            try:
+                bind_output(output, name)
+            except OSError as error:
+                self.show_status(f"Could not remember the preset for this output · {error}")
 
     def show_status(self, message=None):
         """Show the engine state in the status line: word, output, format and policy."""
@@ -740,25 +770,36 @@ class Studio(Gtk.ApplicationWindow):
             adjustment.set_value(values[key])
         self.loading = False
         self.presets.edited.set_visible(False)
+        self.remember_preset(name)
         self.edited()
 
     def save_dialog(self, *_):
-        dialog = Gtk.Dialog(title="Save new preset", transient_for=self, modal=True)
-        entry = Gtk.Entry(placeholder_text="Preset name", max_length=64, activates_default=True)
+        current = self.presets.get_active_id()
+        user = current if current and current not in FACTORY else ""
+        dialog = Gtk.Dialog(title="Save preset", transient_for=self, modal=True)
+        entry = Gtk.Entry(placeholder_text="Preset name", max_length=64, activates_default=True, text=user)
         dialog.get_content_area().append(entry)
-        error = Gtk.Label(wrap=True)
+        error = Gtk.Label(wrap=True, max_width_chars=40)
         dialog.get_content_area().append(error)
         dialog.add_button("Cancel", Gtk.ResponseType.CANCEL)
         dialog.add_button("Save", Gtk.ResponseType.OK)
         dialog.set_default_response(Gtk.ResponseType.OK)
+        confirmed = {"name": None}  # a name the listener chose to replace by pressing Save again
+        entry.connect("changed", lambda *_: (error.set_text(""), confirmed.update(name=None)))
 
         def respond(_, response):
             if response == Gtk.ResponseType.OK:
                 name = entry.get_text().strip()
                 try:
-                    name = save_preset(name, self.values)
+                    name = save_preset(name, self.values, replace=confirmed["name"] == name)
+                except PresetExists as exc:
+                    confirmed["name"] = name
+                    error.set_text(f"{exc} Press Save again to replace it.")
+                    return
                 except (OSError, ValueError) as exc:
+                    # The dialog stays open and the edits stay in place, so Save can simply be retried.
                     error.set_text(str(exc))
+                    self.show_status(f"Preset not saved · {exc}")
                     return
                 if not self.presets.set_active_id(name):
                     self.presets.append_name(name)
@@ -768,6 +809,62 @@ class Studio(Gtk.ApplicationWindow):
             dialog.destroy()
         dialog.connect("response", respond)
         dialog.present()
+        return True
+
+    def import_dialog(self, *_):
+        dialog = Gtk.FileDialog(title="Import preset")
+        only = Gtk.FileFilter(name="SoniX.Pro presets")
+        only.add_pattern("*.json")
+        filters = Gio.ListStore.new(Gtk.FileFilter)
+        filters.append(only)
+        dialog.set_filters(filters)
+
+        def chosen(_, result):
+            try:
+                file = dialog.open_finish(result)
+            except GLib.Error:
+                return  # cancelled
+            if file and file.get_path():
+                self.import_from(Path(file.get_path()))
+        dialog.open(self, None, chosen)
+
+    def import_from(self, path):
+        """Add a validated preset file to the presets and load it. An invalid file changes nothing."""
+        try:
+            name = import_preset(path)
+        except (OSError, ValueError) as error:
+            self.show_status(f"Preset not imported · {error}")
+            return None
+        self.presets.append_name(name)
+        self.presets.set_active_id(name)  # loads it like any other preset
+        self.show_status(f"Imported · {name}")
+        return name
+
+    def preset_name(self):
+        """The name a file of the current sound should carry: the preset, marked when edited."""
+        name = self.presets.get_active_id() or "Preset"
+        return f"{name} (edited)" if self.presets.edited.get_visible() else name
+
+    def export_dialog(self, *_):
+        dialog = Gtk.FileDialog(title="Export preset", initial_name=f"{self.preset_name()}.json")
+
+        def chosen(_, result):
+            try:
+                file = dialog.save_finish(result)
+            except GLib.Error:
+                return  # cancelled
+            if file and file.get_path():
+                self.export_to(Path(file.get_path()))
+        dialog.save(self, None, chosen)
+
+    def export_to(self, path):
+        """Write the current sound to a portable preset file. Returns True when written."""
+        try:
+            export_preset(self.values, self.preset_name(), path)
+        except (OSError, ValueError) as error:
+            self.show_status(f"Preset not exported · {error}")
+            return False
+        self.show_status(f"Exported · {path.name}")
         return True
 
     # Quit -----------------------------------------------------------------------------------

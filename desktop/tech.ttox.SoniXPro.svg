@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- SoniX.Pro · TTox.Tech · www.ttox.tech -->
+  <rect x="8" y="8" width="112" height="112" rx="26" fill="#121518"/>
+  <rect x="8.5" y="8.5" width="111" height="111" rx="25.5" fill="none" stroke="#2a2f35"/>
+  <g stroke="#2a2f35" stroke-width="5" stroke-linecap="round">
+    <path d="M34 34v60M50 34v60M64 34v60M78 34v60M94 34v60"/>
+  </g>
+  <g fill="#e6e8eb">
+    <rect x="28" y="58" width="12" height="7" rx="2"/>
+    <rect x="44" y="46" width="12" height="7" rx="2"/>
+    <rect x="58" y="70" width="12" height="7" rx="2"/>
+    <rect x="72" y="52" width="12" height="7" rx="2"/>
+    <rect x="88" y="62" width="12" height="7" rx="2"/>
+  </g>
+  <path d="M22 66c10 0 14-18 26-18s12 26 24 26 12-18 22-18 8 6 12 6" fill="none" stroke="#62d6ee"
+        stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

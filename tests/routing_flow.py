@@ -138,6 +138,36 @@ def endpoints():
         unload(second)
 
 
+def links_from(node_name):
+    """Return (output channel, input node name, input channel) for each link leaving a node."""
+    objects = graph()
+    nodes = {o["id"]: o["info"]["props"].get("node.name") for o in objects if o["type"].endswith(":Node")}
+    ports = {o["id"]: o["info"]["props"].get("audio.channel") for o in objects if o["type"].endswith(":Port")}
+    return sorted((ports.get(l["output-port-id"]), nodes.get(l["input-node-id"]), ports.get(l["input-port-id"]))
+                  for l in (o["info"] for o in objects if o["type"].endswith(":Link"))
+                  if nodes.get(l["output-node-id"]) == node_name)
+
+
+def channels():
+    spare = sink("spare", "Spare")
+    player = Player()
+    session = CopySession()
+    try:
+        session.open("speakers", FLAT)
+        until(lambda: streams() == [session.name])
+        assert links_from(session.name + "_out") == [("FL", "speakers", "FL"), ("FR", "speakers", "FR")], \
+            links_from(session.name + "_out")
+        found = peaks("speakers")
+        # A swapped pair reads (0.05, 0.16); a doubled link reads twice the level.
+        assert near(found, Player.PEAKS), found
+        assert peaks("spare") == (0.0, 0.0)
+        check("S02.03 left and right reach the selected output once, and nothing else")
+    finally:
+        session.close()
+        player.stop()
+        unload(spare)
+
+
 WORKER = """
 import os, sys, time
 sys.path.insert(0, "tests")
@@ -193,6 +223,7 @@ def run():
     sink("speakers", "Speakers")
     until(lambda: default() == "speakers")
     endpoints()
+    channels()
     lifetime()
 
 

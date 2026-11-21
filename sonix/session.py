@@ -54,13 +54,17 @@ class Session:
         objects = json.loads(command("pw-dump"))
         nodes = {o["info"]["props"].get("node.name"): o["id"] for o in objects
                  if o["type"].endswith(":Node")}
+        ports = {o["id"]: o["info"]["props"].get("audio.channel") for o in objects
+                 if o["type"].endswith(":Port")}
         links = [o["info"] for o in objects if o["type"].endswith(":Link")]
         source = nodes.get(self.name + "_out")
         destination = nodes.get(self.target)
-        channels = {link["input-port-id"] for link in links
-                    if link["output-node-id"] == source and link["input-node-id"] == destination
-                    and link["state"] in ("active", "paused")}
-        return nodes.get(self.name), len(channels) >= 2
+        # Linked means exactly left to left and right to right on the selected output.
+        pairs = [(ports.get(link["output-port-id"]), ports.get(link["input-port-id"])) for link in links
+                 if link["output-node-id"] == source and link["state"] in ("active", "paused")]
+        to_target = all(link["input-node-id"] == destination for link in links
+                        if link["output-node-id"] == source)
+        return nodes.get(self.name), to_target and sorted(pairs) == [("FL", "FL"), ("FR", "FR")]
 
     def open(self, target, values):
         validate(values)

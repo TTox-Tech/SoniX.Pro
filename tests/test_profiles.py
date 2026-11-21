@@ -1,3 +1,4 @@
+import json
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -30,3 +31,55 @@ class PresetTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     save_preset("Invalid", dict(FLAT, Master=value))
             self.assertFalse(list(Path(root).rglob("*.json")))
+
+
+class SchemaTest(unittest.TestCase):
+    """S06.01: the portable versioned preset document."""
+
+    def document(self, **change):
+        from sonix.profiles import encode
+        values = dict(FLAT, Master=-3, Bass=4, EQ0=6, EQ9=-4.5)
+        data = encode(values, "Test")
+        data.update(change)
+        return values, data
+
+    def test_round_trip_keeps_positive_and_negative_gains(self):
+        from sonix.profiles import decode
+        values, data = self.document()
+        self.assertEqual(data["version"], 2)
+        self.assertEqual([b["frequency_hz"] for b in data["bands"]][:2], [31, 62])
+        self.assertEqual(decode(json.loads(json.dumps(data))), values)
+
+    def test_rejects_bad_numbers_ranges_bands_and_future_versions(self):
+        from sonix.profiles import decode, parse
+        _, good = self.document()
+        band = good["bands"][0]
+        cases = {
+            "gain above range": {"bands": [dict(band, gain_db=12.5)] + good["bands"][1:]},
+            "gain below range": {"bands": [dict(band, gain_db=-13)] + good["bands"][1:]},
+            "boolean gain": {"bands": [dict(band, gain_db=True)] + good["bands"][1:]},
+            "zero Q": {"bands": [dict(band, q=0)] + good["bands"][1:]},
+            "other Q": {"bands": [dict(band, q=2.0)] + good["bands"][1:]},
+            "negative frequency": {"bands": [dict(band, frequency_hz=-31)] + good["bands"][1:]},
+            "other frequency": {"bands": [dict(band, frequency_hz=40)] + good["bands"][1:]},
+            "missing band": {"bands": good["bands"][1:]},
+            "unknown effect": {"effects": dict(good["effects"], Reverb=1)},
+            "effect out of range": {"effects": dict(good["effects"], Bass=11)},
+            "master out of range": {"master_db": 13},
+            "future version": {"version": 3},
+            "text version": {"version": "2"},
+            "other format": {"format": "something-else"},
+        }
+        for case, change in cases.items():
+            with self.subTest(case), self.assertRaises(ValueError):
+                decode({**good, **change})
+        for text in ('{"version": 2, "master_db": NaN}', '{"master_db": Infinity}', "not json", "[]"):
+            with self.subTest(text), self.assertRaises(ValueError):
+                parse(text)
+        with self.assertRaisesRegex(ValueError, "newer SoniX.Pro"):
+            decode({**good, "version": 3})
+
+    def test_reads_the_first_format(self):
+        from sonix.profiles import decode
+        values = dict(FLAT, EQ5=-6, Ambience=2)
+        self.assertEqual(decode({"version": 1, "controls": values}), values)

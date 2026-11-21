@@ -6,6 +6,8 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 FREQUENCIES = (31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000)
+Q = 1.35  # every band's peaking filter in the processor
+FORMAT, VERSION = "sonix-pro-preset", 2
 EFFECTS = ("Clarity", "Ambience", "Width", "Dynamics", "Bass")
 LIMITS = {"Master": (-20, 12), **dict.fromkeys(EFFECTS, (0, 10)),
           **{f"EQ{i}": (-12, 12) for i in range(10)}}
@@ -23,17 +25,78 @@ def validate(values):
     for key, (low, high) in LIMITS.items():
         value = values[key]
         if type(value) not in (float, int) or not math.isfinite(value) or not low <= value <= high:
-            raise ValueError(f"Invalid {key} value.")
-    return values
+            raise ValueError(f"{key} must be a number from {low:g} to {high:g}.")
+    return dict(values)
+
 
 def preset_dir():
     return Path(os.getenv("XDG_CONFIG_HOME") or Path.home() / ".config") / "sonix-pro" / "presets"
 
+def number(value, what):
+    if type(value) not in (float, int) or not math.isfinite(value):
+        raise ValueError(f"{what} must be a finite number.")
+    return value
+
+
+def encode(values, name=""):
+    """The portable preset document: self-describing bands, effects and master, nothing local."""
+    values = validate(values)
+    return {
+        "format": FORMAT, "version": VERSION, "name": name,
+        "master_db": values["Master"],
+        "effects": {key: values[key] for key in EFFECTS},
+        "bands": [{"frequency_hz": hz, "gain_db": values[f"EQ{i}"], "q": Q} for i, hz in enumerate(FREQUENCIES)],
+    }
+
+
+def decode(data):
+    """Control values from a preset document of any version this build reads.
+
+    Raises ValueError naming the first problem, so a bad file never reaches the engine."""
+    if not isinstance(data, dict):
+        raise ValueError("This is not a SoniX.Pro preset.")
+    version = data.get("version")
+    if type(version) is not int:
+        raise ValueError("The preset has no format version.")
+    if version > VERSION:
+        raise ValueError(f"This preset uses format {version}, made by a newer SoniX.Pro. Update to open it.")
+    if version == 1:
+        return validate(data.get("controls"))
+    if version != VERSION or data.get("format") != FORMAT:
+        raise ValueError("This is not a SoniX.Pro preset.")
+    effects, bands = data.get("effects"), data.get("bands")
+    if not isinstance(effects, dict) or effects.keys() != set(EFFECTS):
+        raise ValueError(f"The preset must set exactly these effects: {', '.join(EFFECTS)}.")
+    if not isinstance(bands, list) or len(bands) != len(FREQUENCIES):
+        raise ValueError(f"The preset must have {len(FREQUENCIES)} equalizer bands.")
+    values = {"Master": number(data.get("master_db"), "Master gain"), **effects}
+    for i, (band, hz) in enumerate(zip(bands, FREQUENCIES)):
+        if not isinstance(band, dict) or band.keys() != {"frequency_hz", "gain_db", "q"}:
+            raise ValueError(f"Band {i + 1} must give frequency_hz, gain_db and q.")
+        frequency = number(band["frequency_hz"], f"Band {i + 1} frequency")
+        q = number(band["q"], f"Band {i + 1} Q")
+        if frequency <= 0 or q <= 0:
+            raise ValueError(f"Band {i + 1} frequency and Q must be above zero.")
+        if abs(frequency - hz) > 0.5 or abs(q - Q) > 1e-6:
+            raise ValueError(f"Band {i + 1} is {frequency:g} Hz at Q {q:g}; this version plays "
+                             f"{hz} Hz at Q {Q:g} only.")
+        values[f"EQ{i}"] = band["gain_db"]
+    return validate(values)
+
+
+def parse(text):
+    """Decode preset JSON text. NaN and Infinity, which JSON itself does not allow, are rejected."""
+    def constant(name):
+        raise ValueError(f"The preset contains {name}, which is not a number.")
+    try:
+        data = json.loads(text, parse_constant=constant)
+    except json.JSONDecodeError as error:
+        raise ValueError(f"The preset is not valid JSON: {error.msg}.") from error
+    return decode(data)
+
+
 def read_preset(path):
-    data = json.loads(path.read_text())
-    if not isinstance(data, dict) or data.get("version") != 1:
-        raise ValueError("Unsupported preset version.")
-    return validate(data.get("controls"))
+    return parse(path.read_text())
 
 def save_preset(name, values):
     name = name.strip()
@@ -47,7 +110,7 @@ def save_preset(name, values):
     with NamedTemporaryFile(dir=directory, mode="w", delete=False) as tmp:
         stage = Path(tmp.name)
         try:
-            json.dump({"version": 1, "controls": validate(values)}, tmp, allow_nan=False)
+            json.dump(encode(values, name), tmp, allow_nan=False, indent=2)
             tmp.flush()
             os.fsync(tmp.fileno())
             try:

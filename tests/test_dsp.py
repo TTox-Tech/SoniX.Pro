@@ -8,6 +8,11 @@ from dsp import RENDER, amplitude, db, render
 CEILING = struct.unpack("<f", struct.pack("<f", 0.98))[0]
 
 
+def error(a, b):
+    """Largest sample difference between two equal-length signals."""
+    return max(abs(x - y) for x, y in zip(a, b, strict=True))
+
+
 @unittest.skipUnless(RENDER.exists(), "build/sonix-render is not built; run make check")
 class StereoBlockTest(unittest.TestCase):
     def test_neutral_chain_passes_impulse_and_channels_unchanged(self):
@@ -67,6 +72,32 @@ class StereoBlockTest(unittest.TestCase):
             self.assertAlmostEqual(report["reduction_db"], expected, delta=0.3)
             _, _, quiet = render(left, right, rate)
             self.assertEqual(quiet["reduction_db"], 0)
+
+    def test_dry_bypass_returns_the_input_sample_for_sample(self):
+        engaged = ("EQ5=12", "Master=-6", "Dynamics=10")  # limiter working before the switch
+        for rate in fixtures.RATES:
+            left, right = (list(map(fixtures.quantize, ch)) for ch in fixtures.fixtures(rate)["level-steps"])
+            switch, settle = 2 * rate, round(0.010 * rate)  # the bypass crossfade lasts 5 ms
+            out_l, out_r, report = render(left, right, rate, *engaged, f"@{switch}:Dry=1")
+            self.assertGreater(report["reduction_db"], 3, rate)  # the -10 dBFS step is limited
+            self.assertGreater(error(out_l[:switch], left[:switch]), 0.1, rate)
+            self.assertEqual(error(out_l[switch + settle:] + out_r[switch + settle:],
+                                   left[switch + settle:] + right[switch + settle:]), 0, rate)
+
+    def test_repeated_bypass_toggles_keep_processing(self):
+        engaged = ("EQ5=12", "Master=-6", "Dynamics=10")
+        rate = 48000
+        left, right = (list(map(fixtures.quantize, ch)) for ch in fixtures.fixtures(rate)["level-steps"])
+        # Twenty toggles, ending with processing on; then bypass once more near the end.
+        toggles = [f"@{rate // 4 + n * rate // 20}:Dry={1 - n % 2}" for n in range(20)]
+        late = 2 * rate + rate // 2
+        out_l, out_r, _ = render(left, right, rate, *engaged, *toggles, f"@{late}:Dry=1")
+        processed_l, processed_r, _ = render(left, right, rate, *engaged)
+        on = slice(2 * rate, late)  # 750 ms after the last toggle back on
+        self.assertLess(error(out_l[on] + out_r[on], processed_l[on] + processed_r[on]), 1e-4)
+        self.assertLessEqual(max(map(abs, out_l[on] + out_r[on])), CEILING)
+        bypass = slice(late + rate // 100, None)
+        self.assertEqual(error(out_l[bypass] + out_r[bypass], left[bypass] + right[bypass]), 0)
 
 
 if __name__ == "__main__":

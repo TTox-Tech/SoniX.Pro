@@ -149,3 +149,11 @@ def save_preset(name, values, replace=False):
     name = check_name(name)
     write_atomically(preset_dir() / (name + ".json"), encode(values, name), replace)
     return name
+
+
+MAX_PRESET_BYTES = 64 * 1024  # far above any real preset; anything larger is not one
+
+
+def export_preset(values, name, path):
+    """Write a portable preset file anywhere the listener chooses. It holds only the sound."""
+    write_atomically(Path(path), encode(values, name), replace=True)

@@ -110,3 +110,21 @@ class AtomicSaveTest(unittest.TestCase):
             save_preset("Night", edit, replace=True)  # the retry succeeds
             self.assertEqual(read_preset(dest), edit)
             self.assertEqual(sorted(p.name for p in preset_dir().iterdir()), ["Night.json"])
+
+
+class ExportTest(unittest.TestCase):
+    """S06.04: an exported file holds the sound and nothing about this computer."""
+
+    def test_export_holds_only_the_portable_schema(self):
+        from sonix.profiles import export_preset, parse
+        values = dict(FLAT, EQ2=3, Clarity=4)
+        with TemporaryDirectory() as root, patch.dict(os.environ, XDG_CONFIG_HOME=root):
+            path = Path(root) / "shared.json"
+            export_preset(values, "Shared", path)
+            text = path.read_text()
+        data = json.loads(text)
+        self.assertEqual(set(data), {"format", "version", "name", "master_db", "effects", "bands"})
+        self.assertTrue(all(set(b) == {"frequency_hz", "gain_db", "q"} for b in data["bands"]))
+        for local in ("alsa", "bluez", "output", "device", "serial", "/home", root):
+            self.assertNotIn(local, text.lower() if local != root else text)
+        self.assertEqual(parse(text), values)

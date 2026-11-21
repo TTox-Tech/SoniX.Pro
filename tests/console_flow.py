@@ -3,7 +3,9 @@
 Run through tests/console-session.sh, which provides a private display.
 TTox.Tech · contact@ttox.tech · www.ttox.tech
 """
+import json
 import os
+from pathlib import Path
 import re
 import sys
 import tempfile
@@ -120,6 +122,23 @@ def descendants(widget):
 
 def word(ui):
     return ui.status_word.get_text()
+
+
+def menu_has(ui, action):
+    model = ui.menu.get_menu_model()
+    found = []
+
+    def walk(menu):
+        for i in range(menu.get_n_items()):
+            target = menu.get_item_attribute_value(i, "action", None)
+            if target:
+                found.append(target.get_string())
+            for link in ("section", "submenu"):
+                child = menu.get_item_link(i, link)
+                if child:
+                    walk(child)
+    walk(model)
+    return action in found
 
 
 def run():
@@ -306,6 +325,13 @@ def run():
     sent = [c for c in audio.calls if c[0] == "update"][-1][1]
     check("S06.03 a loaded preset sets every control and reaches the engine",
           sent == stored and all(ui.sliders[k].get_value() == v for k, v in stored.items()))
+
+    # S06.04 — export the current sound to a portable file
+    exported = Path(tempfile.mkdtemp()) / "shared.json"
+    check("S06.04 Export writes the current sound as a portable preset",
+          ui.export_to(exported) and read_preset(exported) == ui.values
+          and json.loads(exported.read_text())["name"] == "Console test")
+    check("S06.04 the menu offers preset export", menu_has(ui, "win.export"))
 
     # S05.07 — meters
     ui.meter.feed([-6.0, -20.0], 0.05)

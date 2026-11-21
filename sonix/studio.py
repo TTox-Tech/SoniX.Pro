@@ -1,5 +1,6 @@
 """SoniX.Pro studio console: the Sound and Routing scenes. GTK stays on the UI thread."""
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 import signal
 import sys
 import time
@@ -12,8 +13,8 @@ from gi.repository import Gdk, Gio, GLib, Gtk
 
 from .meter import FLOOR, Meters, text
 from .probe import server_info
-from .profiles import (EFFECTS, FACTORY, FREQUENCIES, LIMITS, PresetExists, preset_dir, read_preset,
-                       save_preset)
+from .profiles import (EFFECTS, FACTORY, FREQUENCIES, LIMITS, PresetExists, export_preset, preset_dir,
+                       read_preset, save_preset)
 from .session import BUILD, FOLLOW, PIN, Session, command, devices, recover
 from .theme import Theme
 from .widgets import Curve, Fader, Icon, KnobControl, Meter, icon_button, signed, spoken_db, tooltip
@@ -295,11 +296,14 @@ class Studio(Gtk.ApplicationWindow):
         self.power = icon_button("power", "Power", "Turn SoniX.Pro on or off.", "Ctrl+E", css="power", size=18)
         self.power.connect("clicked", self.toggle)
         menu = Gio.Menu()
+        files = Gio.Menu()
+        files.append("Export preset…", "win.export")
+        menu.append_section(None, files)
         menu.append("Shortcuts", "win.shortcuts")
         menu.append("About SoniX.Pro", "win.about")
         menu.append("Quit", "win.quit")
         self.menu = Gtk.MenuButton(menu_model=menu, child=Icon("menu", 16), css_classes=["flat"])
-        self.menu.set_tooltip_markup(tooltip("Menu", "Shortcuts, About and Quit."))
+        self.menu.set_tooltip_markup(tooltip("Menu", "Preset files, shortcuts, About and Quit."))
         self.menu.update_property([Gtk.AccessibleProperty.LABEL], ["Menu"])
         for child in (self.bypass, self.save, self.power, self.menu):
             header.append(child)
@@ -401,7 +405,8 @@ class Studio(Gtk.ApplicationWindow):
         return bar
 
     def install_shortcuts(self):
-        for name, handler in (("shortcuts", self.show_shortcuts), ("about", self.show_about),
+        for name, handler in (("export", self.export_dialog),
+                              ("shortcuts", self.show_shortcuts), ("about", self.show_about),
                               ("quit", lambda *_: self.close())):
             action = Gio.SimpleAction.new(name, None)
             action.connect("activate", handler)
@@ -779,6 +784,33 @@ class Studio(Gtk.ApplicationWindow):
             dialog.destroy()
         dialog.connect("response", respond)
         dialog.present()
+        return True
+
+    def preset_name(self):
+        """The name a file of the current sound should carry: the preset, marked when edited."""
+        name = self.presets.get_active_id() or "Preset"
+        return f"{name} (edited)" if self.presets.edited.get_visible() else name
+
+    def export_dialog(self, *_):
+        dialog = Gtk.FileDialog(title="Export preset", initial_name=f"{self.preset_name()}.json")
+
+        def chosen(_, result):
+            try:
+                file = dialog.save_finish(result)
+            except GLib.Error:
+                return  # cancelled
+            if file and file.get_path():
+                self.export_to(Path(file.get_path()))
+        dialog.save(self, None, chosen)
+
+    def export_to(self, path):
+        """Write the current sound to a portable preset file. Returns True when written."""
+        try:
+            export_preset(self.values, self.preset_name(), path)
+        except (OSError, ValueError) as error:
+            self.show_status(f"Preset not exported · {error}")
+            return False
+        self.show_status(f"Exported · {path.name}")
         return True
 
     # Quit -----------------------------------------------------------------------------------

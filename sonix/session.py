@@ -91,7 +91,9 @@ class Session:
         self.handle = self.library.sonix_open(json.dumps(config).encode())
         if not self.handle:
             raise RuntimeError("Could not create the PipeWire filter. Check the build and PipeWire LV2 support.")
+        # Any failure from here on releases the filter and returns the default output.
         try:
+            self.checkpoint("filter")
             deadline = time.monotonic() + 4
             while time.monotonic() < deadline:
                 self.node, linked = self.graph_state()
@@ -100,10 +102,17 @@ class Session:
                 time.sleep(0.08)
             else:
                 raise RuntimeError("Could not connect both channels to the selected output.")
+            self.checkpoint("linked")
             command("pactl", "set-default-sink", self.name)
-        except Exception:
+            self.checkpoint("default")
+            if command("pactl", "get-default-sink") != self.name:
+                raise RuntimeError("The audio server did not accept SoniX.Pro as the default output.")
+        except BaseException:
             self.close()
             raise
+
+    def checkpoint(self, step):
+        """Mark a completed activation step. Tests override this to inject failures."""
 
     def update(self, values, dry=False):
         validate(values)

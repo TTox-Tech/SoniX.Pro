@@ -199,6 +199,38 @@ def moving_streams():
         pinned.stop()
         unload(spare)
 
+class Injected(RuntimeError):
+    pass
+
+
+def rollback():
+    spare = sink("spare", "Spare")
+    playing = Player()
+    pinned = Player("spare")
+    try:
+        until(lambda: sorted(streams()) == ["spare", "speakers"])
+        for step in ("filter", "linked", "default"):
+            session = CopySession()
+            def fail(reached, step=step):
+                if reached == step:
+                    raise Injected(step)
+            session.checkpoint = fail
+            try:
+                session.open("speakers", FLAT)
+                raise AssertionError(f"activation survived a failure after {step}")
+            except Injected:
+                pass
+            assert session.handle is None
+            until(lambda: owned() == [] and default() == "speakers")
+            until(lambda: sorted(streams()) == ["spare", "speakers"])
+            assert near(peaks("speakers"), Player.PEAKS)
+            check(f"S02.06 failure after the {step} step restores the default output and streams")
+    finally:
+        playing.stop()
+        pinned.stop()
+        unload(spare)
+
+
 WORKER = """
 import os, sys, time
 sys.path.insert(0, "tests")
@@ -257,6 +289,7 @@ def run():
     channels()
     new_streams()
     moving_streams()
+    rollback()
     lifetime()
 
 

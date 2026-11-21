@@ -6,8 +6,9 @@ import time
 from types import SimpleNamespace
 
 import gi
+gi.require_version("Gdk", "4.0")
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gio, GLib, Gtk
+from gi.repository import Gdk, Gio, GLib, Gtk
 
 from .meter import FLOOR, Meters, text
 from .probe import server_info
@@ -18,6 +19,7 @@ from .widgets import Curve, Fader, Icon, KnobControl, Meter, icon_button, signed
 
 NARROW = 1100  # below this window width the Output module moves under Character
 SILENCE_SECONDS = 2.0
+METER_MS, IDLE_METER_MS = 50, 250  # meter refresh while sound plays, and while it is silent
 HINTS = {
     "Clarity": "Brings voices and detail forward.",
     "Ambience": "Adds a sense of room around the sound.",
@@ -207,6 +209,7 @@ class Studio(Gtk.ApplicationWindow):
         self.meter_library = None
         self.quiet_since = None
         self.last_read = time.monotonic()
+        self.meter_timer = self.meter_interval = 0  # no refresh until the window is on screen
         self.sliders = {}  # one Gtk.Adjustment per preset key
         for key, (low, high) in LIMITS.items():
             adjustment = Gtk.Adjustment(value=self.values[key], lower=low, upper=high,
@@ -231,7 +234,9 @@ class Studio(Gtk.ApplicationWindow):
         self.scene("sound")
         self.install_shortcuts()
 
-        self.meter_timer = GLib.timeout_add(50, self.read_levels)
+        for signal_name in ("map", "unmap"):
+            self.connect(signal_name, self.pace_meters)
+        self.connect("realize", lambda *_: self.get_surface().connect("notify::state", self.pace_meters))
         self.connect("close-request", self.request_close)
         self.connect("notify::default-width", lambda *_: GLib.idle_add(self.reflow))
         self.connect("notify::maximized", lambda *_: GLib.idle_add(self.reflow))
@@ -522,6 +527,8 @@ class Studio(Gtk.ApplicationWindow):
         self.follow.set_sensitive(not self.active and not self.busy)
         self.pin.set_sensitive(not self.active and not self.busy)
         self.bypass.set_sensitive(self.active and not self.waiting)
+        if hasattr(self, "meter"):
+            self.pace_meters()  # every state change passes here, and the meter pace follows the state
 
     def read_levels(self):
         now = time.monotonic()
@@ -545,7 +552,42 @@ class Studio(Gtk.ApplicationWindow):
                 self.quiet_since = None
                 self.show_status()
             self.quiet_since = None
-        return True
+        if self.meter_pace() == self.meter_interval:
+            return True
+        self.meter_timer = 0  # returning False ends this timer, and pace_meters starts the next
+        self.pace_meters()
+        return False
+
+    def on_screen(self):
+        if not self.get_mapped():
+            return False
+        surface = self.get_surface()
+        state = surface.get_state() if isinstance(surface, Gdk.Toplevel) else 0
+        away = Gdk.ToplevelState.MINIMIZED | getattr(Gdk.ToplevelState, "SUSPENDED", 0)
+        return not state & away
+
+    def meter_pace(self):
+        """Meter refresh in ms, 0 for none: the meters move only while the window shows and audio is live,
+        and slow down once the route has been silent and the meters have fallen to the floor."""
+        if self.closing or not self.on_screen():
+            return 0
+        settled = all(m.level <= FLOOR and m.hold <= FLOOR for m in self.meter.channels)
+        if not self.active:
+            return 0 if settled else METER_MS
+        quiet = self.quiet_since is not None and time.monotonic() - self.quiet_since >= SILENCE_SECONDS
+        return IDLE_METER_MS if quiet and settled else METER_MS
+
+    def pace_meters(self, *_):
+        interval = self.meter_pace()
+        if interval == self.meter_interval:
+            return
+        if self.meter_timer:
+            GLib.source_remove(self.meter_timer)
+        if interval and not self.meter_interval and self.meter_library:
+            for ch in (0, 1):
+                self.meter_library.output(ch)  # drop peaks held while the meters were stopped
+        self.meter_interval = interval
+        self.meter_timer = GLib.timeout_add(interval, self.read_levels) if interval else 0
 
     def reset_meters(self):
         self.meter.reset()
@@ -735,7 +777,9 @@ class Studio(Gtk.ApplicationWindow):
             self.closing = True
             self.set_sensitive(False)
             GLib.source_remove(self.poll)
-            GLib.source_remove(self.meter_timer)
+            if self.meter_timer:
+                GLib.source_remove(self.meter_timer)
+                self.meter_timer = 0
             if self.pending:
                 GLib.source_remove(self.pending)
 

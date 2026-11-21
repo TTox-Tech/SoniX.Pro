@@ -14,7 +14,7 @@ from types import SimpleNamespace
 os.environ.setdefault("XDG_CONFIG_HOME", tempfile.mkdtemp())
 from sonix.profiles import LIMITS, preset_dir, read_preset  # noqa: E402
 from sonix.session import FOLLOW, PIN  # noqa: E402
-from sonix.studio import NARROW, GLib, Gtk, Studio  # noqa: E402
+from sonix.studio import IDLE_METER_MS, NARROW, GLib, Gtk, Studio  # noqa: E402
 from gi.repository import Gdk  # noqa: E402
 
 OUTPUTS = {"alsa_output.hdmi": "HDMI", "alsa_output.analog": "Speakers",
@@ -175,6 +175,13 @@ def run():
     ui.quiet_since = time.monotonic() - 3
     ui.read_levels()
     check("S05.02 active with silence says no audio is playing", "no audio playing" in ui.status.get_text())
+    check("S05.07 the meters slow down while the route is silent", ui.meter_interval == IDLE_METER_MS)
+    ui.set_visible(False)
+    until(lambda: not ui.get_mapped())
+    check("S05.07 the meters stop while the window is hidden", ui.meter_interval == 0 and not ui.meter_timer)
+    ui.set_visible(True)
+    until(lambda: ui.get_mapped() and ui.meter_interval)
+    check("S05.07 the meters resume when the window shows again", ui.meter_interval == IDLE_METER_MS)
 
     # S05.08 — bypass
     ui.bypass.set_active(True)

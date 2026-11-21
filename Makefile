@@ -19,8 +19,9 @@ PREFIX ?= $(HOME)/.local
 APPDIR = $(DESTDIR)$(PREFIX)/lib/sonix-pro
 .PHONY: install
 install: all
-	install -d "$(APPDIR)/sonix" "$(APPDIR)/build/lv2/sonix.lv2" "$(DESTDIR)$(PREFIX)/bin" "$(DESTDIR)$(PREFIX)/share/applications"
+	install -d "$(APPDIR)/sonix" "$(APPDIR)/data/icons" "$(APPDIR)/build/lv2/sonix.lv2" "$(DESTDIR)$(PREFIX)/bin" "$(DESTDIR)$(PREFIX)/share/applications"
 	install -m 644 sonix/*.py "$(APPDIR)/sonix"
+	install -m 644 data/icons/*.svg "$(APPDIR)/data/icons"
 	install -m 755 build/session.so "$(APPDIR)/build"
 	install -m 755 $(BUNDLE)/stereo.so "$(APPDIR)/build/lv2/sonix.lv2"
 	install -m 644 $(BUNDLE)/*.ttl "$(APPDIR)/build/lv2/sonix.lv2"

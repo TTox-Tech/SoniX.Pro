@@ -157,3 +157,32 @@ MAX_PRESET_BYTES = 64 * 1024  # far above any real preset; anything larger is no
 def export_preset(values, name, path):
     """Write a portable preset file anywhere the listener chooses. It holds only the sound."""
     write_atomically(Path(path), encode(values, name), replace=True)
+
+
+def import_preset(path):
+    """Validate a preset file and add it to the user presets. Returns the name it was saved under.
+
+    Nothing is written unless the whole file is valid. A name already in use gets a number."""
+    path = Path(path)
+    if path.stat().st_size > MAX_PRESET_BYTES:
+        raise ValueError("The file is too large to be a preset.")
+    text = path.read_text(encoding="utf-8")
+    values = parse(text)
+    stated = json.loads(text).get("name")  # parse() has already proved the text is a preset object
+    base = stated if isinstance(stated, str) and stated.strip() else path.name.split(".")[0]
+    base = base.strip()[:60]
+    if base in FACTORY:
+        base += " (imported)"
+    try:
+        base = check_name(base)
+    except ValueError:
+        base = "Imported preset"
+    for number in range(1, 1000):
+        name = base if number == 1 else f"{base} {number}"
+        if name in FACTORY or (preset_dir() / (name + ".json")).exists():
+            continue
+        try:
+            return save_preset(name, values)
+        except PresetExists:
+            continue  # saved by someone else meanwhile; try the next number
+    raise ValueError("Too many presets share that name.")

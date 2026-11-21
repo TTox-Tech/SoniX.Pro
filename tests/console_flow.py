@@ -333,6 +333,18 @@ def run():
           and json.loads(exported.read_text())["name"] == "Console test")
     check("S06.04 the menu offers preset export", menu_has(ui, "win.export"))
 
+    # S06.05 — import a preset file, and refuse a broken one without touching the current sound
+    before = dict(ui.values)
+    broken = exported.with_name("broken.json")
+    broken.write_text('{"version": 2, "master_db": 99}')
+    check("S06.05 an invalid preset file is refused and the current sound stays",
+          ui.import_from(broken) is None and ui.values == before and "not imported" in ui.status.get_text()
+          and ui.presets.get_active_id() == "Console test")
+    check("S06.05 an imported preset is added, selected and heard",
+          ui.import_from(exported) == "Console test 2" and ui.presets.get_active_id() == "Console test 2"
+          and ui.values == read_preset(exported))
+    check("S06.05 the menu offers preset import", menu_has(ui, "win.import"))
+
     # S05.07 — meters
     ui.meter.feed([-6.0, -20.0], 0.05)
     ui.active = False  # keep read_levels from overwriting the fed values with live readings

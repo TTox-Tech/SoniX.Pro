@@ -128,3 +128,36 @@ class ExportTest(unittest.TestCase):
         for local in ("alsa", "bluez", "output", "device", "serial", "/home", root):
             self.assertNotIn(local, text.lower() if local != root else text)
         self.assertEqual(parse(text), values)
+
+
+class ImportTest(unittest.TestCase):
+    """S06.05: import keeps the response, renames on a clash, and refuses bad files untouched."""
+
+    def test_round_trip_and_name_clashes(self):
+        from sonix.profiles import export_preset, import_preset
+        values = dict(FLAT, Master=-2, EQ0=5, EQ8=-3, Bass=6)
+        with TemporaryDirectory() as root, patch.dict(os.environ, XDG_CONFIG_HOME=root):
+            path = Path(root) / "from-a-friend.json"
+            export_preset(values, "Late night", path)
+            self.assertEqual(import_preset(path), "Late night")
+            self.assertEqual(read_preset(preset_dir() / "Late night.json"), values)
+            self.assertEqual(import_preset(path), "Late night 2")
+            export_preset(values, "Flat", path)
+            self.assertEqual(import_preset(path), "Flat (imported)")
+
+    def test_invalid_files_change_nothing(self):
+        from sonix.profiles import import_preset
+        with TemporaryDirectory() as root, patch.dict(os.environ, XDG_CONFIG_HOME=root):
+            save_preset("Kept", FLAT)
+            before = {p.name: p.read_bytes() for p in preset_dir().iterdir()}
+            bad = {
+                "not json": "{oops", "future": '{"version": 9}', "nan": '{"version": 2, "master_db": NaN}',
+                "range": json.dumps({"version": 1, "controls": dict(FLAT, Master=40)}),
+                "too large": " " * (70 * 1024) + "{}", "binary": "\udcff",
+            }
+            for case, text in bad.items():
+                path = Path(root) / f"{case}.json"
+                path.write_bytes(text.encode("utf-8", "surrogateescape"))
+                with self.subTest(case), self.assertRaises(ValueError):
+                    import_preset(path)
+            self.assertEqual({p.name: p.read_bytes() for p in preset_dir().iterdir()}, before)

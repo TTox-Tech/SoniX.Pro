@@ -13,7 +13,7 @@ from gi.repository import Gdk, Gio, GLib, Gtk
 
 from .meter import FLOOR, Meters, text
 from .probe import server_info
-from .profiles import (EFFECTS, FACTORY, FREQUENCIES, LIMITS, PresetExists, export_preset, preset_dir,
+from .profiles import (EFFECTS, FACTORY, FREQUENCIES, LIMITS, PresetExists, export_preset, import_preset, preset_dir,
                        read_preset, save_preset)
 from .session import BUILD, FOLLOW, PIN, Session, command, devices, recover
 from .theme import Theme
@@ -297,6 +297,7 @@ class Studio(Gtk.ApplicationWindow):
         self.power.connect("clicked", self.toggle)
         menu = Gio.Menu()
         files = Gio.Menu()
+        files.append("Import preset…", "win.import")
         files.append("Export preset…", "win.export")
         menu.append_section(None, files)
         menu.append("Shortcuts", "win.shortcuts")
@@ -405,7 +406,7 @@ class Studio(Gtk.ApplicationWindow):
         return bar
 
     def install_shortcuts(self):
-        for name, handler in (("export", self.export_dialog),
+        for name, handler in (("import", self.import_dialog), ("export", self.export_dialog),
                               ("shortcuts", self.show_shortcuts), ("about", self.show_about),
                               ("quit", lambda *_: self.close())):
             action = Gio.SimpleAction.new(name, None)
@@ -785,6 +786,35 @@ class Studio(Gtk.ApplicationWindow):
         dialog.connect("response", respond)
         dialog.present()
         return True
+
+    def import_dialog(self, *_):
+        dialog = Gtk.FileDialog(title="Import preset")
+        only = Gtk.FileFilter(name="SoniX.Pro presets")
+        only.add_pattern("*.json")
+        filters = Gio.ListStore.new(Gtk.FileFilter)
+        filters.append(only)
+        dialog.set_filters(filters)
+
+        def chosen(_, result):
+            try:
+                file = dialog.open_finish(result)
+            except GLib.Error:
+                return  # cancelled
+            if file and file.get_path():
+                self.import_from(Path(file.get_path()))
+        dialog.open(self, None, chosen)
+
+    def import_from(self, path):
+        """Add a validated preset file to the presets and load it. An invalid file changes nothing."""
+        try:
+            name = import_preset(path)
+        except (OSError, ValueError) as error:
+            self.show_status(f"Preset not imported · {error}")
+            return None
+        self.presets.append_name(name)
+        self.presets.set_active_id(name)  # loads it like any other preset
+        self.show_status(f"Imported · {name}")
+        return name
 
     def preset_name(self):
         """The name a file of the current sound should carry: the preset, marked when edited."""

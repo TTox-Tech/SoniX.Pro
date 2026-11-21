@@ -19,7 +19,6 @@ void publish_peak(int ch, float value) {
 }
 
 constexpr double pi = 3.141592653589793;
-constexpr std::array<int, 10> frequencies{31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000};
 enum Port {
     Left,
     Right,
@@ -59,27 +58,60 @@ struct Peak {
     }
 };
 
+// Live control changes glide to their targets so a slider move never steps the waveform.
+// Gains move per sample; filter gains retune every `Retune` samples. Both settle in about 50 ms.
+constexpr unsigned Retune = 16;
+constexpr double Glide = 0.010;  // one-pole time constant in seconds
+
 struct Processor {
     std::array<float *, EqStart + 10> ports{};
     std::array<Peak, 12> filters{};
+    std::array<double, 12> filter_db{};
     std::vector<std::array<float, 2>> delay;
     size_t cursor = 0;
     double rate, envelope = 0, release, wet_mix = 1;
+    double master = 1, width = 1, wet = 0, drive = 1, follow, filter_follow;
+    bool primed = false;
     explicit Processor(double hz)
-        : delay(std::max(1, int(hz * 0.041))), rate(hz), release(std::exp(-1 / (hz * 0.09))) {}
+        : delay(std::max(1, int(hz * 0.041))), rate(hz), release(std::exp(-1 / (hz * 0.09))),
+          follow(1 - std::exp(-1 / (hz * Glide))), filter_follow(1 - std::exp(-double(Retune) / (hz * Glide))) {}
     float value(int port) const { return ports[port] ? *ports[port] : 0.0f; }
-    void run(unsigned n) {
+    std::array<double, 12> filter_targets() const {
+        std::array<double, 12> target{};
         for (int i = 0; i < 10; ++i)
-            filters[i].tune(value(EqStart + i), frequencies[i], rate);
-        filters[10].tune(value(Bass) * 0.85, 95, rate);
-        filters[11].tune(value(Clarity) * 0.7, 3400, rate);
-        const double master = std::pow(10.0, value(Master) / 20.0);
-        const double width = 1 + value(Width) * 0.08, wet = value(Ambience) * 0.032;
-        const double drive = 1 + value(Dynamics) * 0.16;
+            target[i] = value(EqStart + i);
+        target[10] = value(Bass) * 0.85;
+        target[11] = value(Clarity) * 0.7;
+        return target;
+    }
+    void retune(const std::array<double, 12> &target, bool jump) {
+        static constexpr std::array<double, 12> centre{31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000, 95, 3400};
+        for (int i = 0; i < 12; ++i) {
+            double &now = filter_db[i];
+            now = jump || std::abs(target[i] - now) < 1e-4 ? target[i] : now + (target[i] - now) * filter_follow;
+            filters[i].tune(float(now), centre[i], rate);
+        }
+    }
+    void run(unsigned n) {
+        const auto target = filter_targets();
+        const double master_to = std::pow(10.0, value(Master) / 20.0);
+        const double width_to = 1 + value(Width) * 0.08, wet_to = value(Ambience) * 0.032;
+        const double drive_to = 1 + value(Dynamics) * 0.16;
+        if (!primed) {
+            master = master_to, width = width_to, wet = wet_to, drive = drive_to;
+            retune(target, true);
+            primed = true;
+        }
         const bool dry = value(Dry) > 0.5;
         float maximum[2]{};
         const double step = 1.0 / (0.005 * rate);
         for (unsigned i = 0; i < n; ++i) {
+            if (i % Retune == 0)
+                retune(target, false);
+            master += (master_to - master) * follow;
+            width += (width_to - width) * follow;
+            wet += (wet_to - wet) * follow;
+            drive += (drive_to - drive) * follow;
             const float left = ports[Left][i], right = ports[Right][i];
             double x[2] = {left, right};
             for (auto &filter : filters)

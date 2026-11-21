@@ -38,6 +38,20 @@ class StereoBlockTest(unittest.TestCase):
                         change = db(amplitude(out[segment], hz, rate) / amplitude(source[segment], hz, rate))
                         self.assertAlmostEqual(change, gain, delta=0.25, msg=(rate, hz, gain, change))
 
+    def test_control_jumps_are_smoothed(self):
+        rate = 48000
+        tone = [fixtures.quantize(x) for x in fixtures.tone(1000, -20, 1.0, rate)]
+        change = rate // 2
+        for control, value in (("Master", 12), ("Master", -20), ("EQ5", 12), ("EQ0", -12),
+                               ("Bass", 10), ("Clarity", 10), ("Width", 10), ("Ambience", 10), ("Dynamics", 10)):
+            out, _, _ = render(tone, tone, rate, f"@{change}:{control}={value}")
+            curve = [abs(a - 2 * b + c) for a, b, c in zip(out, out[1:], out[2:])]
+            settled = max(curve[change + rate // 4:change + rate // 2])
+            before = max(curve[change - rate // 4:change - 8])
+            jump = max(curve[change - 8:change + rate // 4])
+            # A sudden gain step shows as a spike far above a sine's own curvature.
+            self.assertLess(jump, 1.5 * max(settled, before), (control, value, jump, settled, before))
+
 
 if __name__ == "__main__":
     unittest.main()

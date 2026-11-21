@@ -10,7 +10,7 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Gio, GLib, Gtk
 
 from .profiles import EFFECTS, FACTORY, FREQUENCIES, LABELS, LIMITS, preset_dir, read_preset, save_preset
-from .session import BUILD, Session, command, devices
+from .session import BUILD, Session, command, devices, recover
 
 class Studio(Gtk.ApplicationWindow):
     def __init__(self, application):
@@ -173,7 +173,10 @@ class Studio(Gtk.ApplicationWindow):
             if self.output.get_active_id() is None and outputs:
                 self.output.set_active(0)
             self.status.set_text("Off · select an output and enable playback." if outputs else "No stereo output found. Connect an output and refresh.")
-        self.job(lambda: (devices(), command("pactl", "get-default-sink")), found)
+        def scan():
+            recover()  # undo what a killed earlier run left behind
+            return devices(), command("pactl", "get-default-sink")
+        self.job(scan, found)
 
     def toggle(self, *_):
         if self.busy:
@@ -222,15 +225,14 @@ class Studio(Gtk.ApplicationWindow):
     def poll_route(self):
         if self.active and not self.busy and not self.closing:
             def checked(state):
-                node, linked = state
-                self.waiting = node != self.session.node or not linked
+                self.waiting = state == "waiting"
                 if self.waiting:
                     self.status.set_text("Waiting for selected output · disable to release the route.")
                 elif self.applied != self.revision:
                     self.apply()
                 else:
                     self.status.set_text(("Dry bypass · " if self.bypass.get_active() else "Active · ") + self.output.get_active_text())
-            self.job(self.session.graph_state, checked)
+            self.job(self.session.reconcile, checked)
         return True
 
     def select_profile(self, combo):

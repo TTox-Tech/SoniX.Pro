@@ -10,7 +10,7 @@ import threading
 import time
 
 from sonix.profiles import FLAT
-from sonix.session import Session, command, devices
+from sonix.session import FOLLOW, Session, command, configured_default, devices, recover, state_file
 
 RATE = 48000
 RAW = ["--raw", "--format=float32le", "--channels=2", f"--rate={RATE}", "--latency-msec=20"]
@@ -19,7 +19,7 @@ RAW = ["--raw", "--format=float32le", "--channels=2", f"--rate={RATE}", "--laten
 class CopySession(Session):
     """The owned route with PipeWire's built-in copy filter in place of the LV2 processor."""
 
-    def graph(self, values):
+    def graph(self, values, dry=False):
         return {"nodes": [{"type": "builtin", "name": "left", "label": "copy"},
                           {"type": "builtin", "name": "right", "label": "copy"}],
                 "inputs": ["left:In", "right:In"], "outputs": ["left:Out", "right:Out"]}
@@ -257,6 +257,197 @@ def disable():
         unload(spare)
 
 
+def follow():
+    spare = sink("spare", "Spare")
+    player = Player()
+    session = CopySession()
+    try:
+        session.open("speakers", FLAT, FOLLOW)
+        until(lambda: streams() == [session.name])
+        command("pactl", "set-default-sink", "spare")  # the listener picks another output
+        states = [session.reconcile() for _ in range(5)]
+        assert states == ["moved"] + ["active"] * 4, states
+        assert session.target == "spare" and default() == session.name
+        until(lambda: streams() == [session.name])
+        assert links_from(session.name + "_out") == [("FL", "spare", "FL"), ("FR", "spare", "FR")]
+        assert near(peaks("spare"), Player.PEAKS) and peaks("speakers") == (0.0, 0.0)
+        session.close()
+        until(lambda: owned() == [] and default() == "spare")
+        check("S03.01 follow mode makes one move to the newly chosen output and keeps it on disable")
+    finally:
+        session.close()
+        command("pactl", "set-default-sink", "speakers")
+        player.stop()
+        unload(spare)
+
+
+def pinned():
+    usb = sink("usb_headphones", "Headphones")
+    twin = sink("usb_headphones_2", "Headphones")
+    player = Player()
+    session = CopySession()
+    try:
+        session.open("usb_headphones", FLAT)
+        until(lambda: streams() == [session.name])
+        assert session.reconcile() == "active"
+        unload(usb)
+        usb = None
+        until(lambda: session.reconcile() == "waiting")
+        assert links_from(session.name + "_out") == [], links_from(session.name + "_out")
+        assert peaks("speakers") == (0.0, 0.0) and peaks("usb_headphones_2") == (0.0, 0.0)
+        assert default() == session.name and streams() == [session.name]
+        check("S03.02 a pinned output that disappears pauses the route; nothing reaches the speakers")
+        usb = sink("usb_headphones", "Headphones")
+        until(lambda: session.reconcile() == "active")
+        assert links_from(session.name + "_out") == [("FL", "usb_headphones", "FL"),
+                                                       ("FR", "usb_headphones", "FR")]
+        assert near(peaks("usb_headphones"), Player.PEAKS)
+        assert peaks("usb_headphones_2") == (0.0, 0.0)
+        check("S03.03 the returning pinned output resumes; its same-name neighbour stays unselected")
+    finally:
+        session.close()
+        player.stop()
+        for module in filter(None, (usb, twin)):
+            unload(module)
+
+
+def unrelated():
+    player = Player()
+    session = CopySession()
+    try:
+        session.open("speakers", FLAT)
+        until(lambda: streams() == [session.name])
+        before = (session.node, [i for i, _ in session.inventory()[4]])
+        size = RATE * 8  # one second of stereo float
+        recorder = subprocess.Popen(["parec", "--device=speakers.monitor", *RAW], stdout=subprocess.PIPE)
+        try:
+            recorder.stdout.read(RATE // 4 * 8)
+            def hotplug():
+                for _ in range(3):
+                    unload(sink("hdmi", "HDMI"))
+            events = threading.Thread(target=hotplug)
+            events.start()
+            data = struct.unpack(f"<{size // 4}f", recorder.stdout.read(size))
+            events.join()
+        finally:
+            recorder.terminate()
+            recorder.wait(timeout=4)
+            recorder.stdout.close()
+        window = RATE // 100 * 2  # 10 ms of interleaved samples
+        quietest = min(max(map(abs, data[i:i + window:2])) for i in range(0, len(data) - window, window))
+        assert quietest > 0.15, quietest  # left carries 0.16; a gap would read near zero
+        assert session.reconcile() == "active"
+        assert (session.node, [i for i, _ in session.inventory()[4]]) == before
+        check("S03.04 unrelated outputs coming and going leave the route and its audio untouched")
+    finally:
+        session.close()
+        player.stop()
+
+
+def stale():
+    spare = sink("spare", "Spare")
+    player = Player()
+    try:
+        command("pactl", "set-default-sink", "spare")
+        until(lambda: streams() == ["spare"])
+        worker = subprocess.Popen([sys.executable, "-c", WORKER, "flowing", "SIGKILL"],
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        try:
+            name = worker.stdout.readline().strip()
+            until(lambda: streams() == [name])
+            worker.kill()
+            worker.wait(timeout=4)
+        finally:
+            worker.stdin.close()
+            worker.stdout.close()
+        until(lambda: owned() == [])
+        assert configured_default() == name and state_file().exists()
+        assert recover() is True
+        until(lambda: default() == "spare" and configured_default() == "spare" and streams() == ["spare"])
+        assert not state_file().exists() and recover() is False
+        session = CopySession()
+        session.open("speakers", FLAT)
+        session.close()
+        until(lambda: owned() == [] and default() == "spare")
+        check("S03.05 after a killed engine the listener's output returns and a relaunch is clean")
+    finally:
+        command("pactl", "set-default-sink", "speakers")
+        player.stop()
+        unload(spare)
+
+
+def restart_stack():
+    """Stop this test's private audio server and start it again. Only the recorded PIDs are touched."""
+    stack = os.environ["SONIX_TEST_STACK"]
+    for pid in map(int, open(stack).read().split()):
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+    until(lambda: subprocess.run(["pactl", "info"], capture_output=True).returncode != 0)
+    logs = os.environ["XDG_RUNTIME_DIR"]
+    server = subprocess.Popen(["pipewire"], stdout=open(f"{logs}/pipewire.log", "a"), stderr=subprocess.STDOUT)
+    pulse = subprocess.Popen(["pipewire-pulse"], stdout=open(f"{logs}/pulse.log", "a"), stderr=subprocess.STDOUT)
+    manager = subprocess.Popen(["wireplumber", *os.environ.get("SONIX_TEST_POLICY", "").split()],
+                               stdout=open(f"{logs}/policy.log", "a"), stderr=subprocess.STDOUT)
+    open(stack, "w").write(f"{manager.pid} {pulse.pid} {server.pid}")
+    until(lambda: subprocess.run(["pactl", "info"], capture_output=True).returncode == 0)
+
+
+def restart():
+    session = CopySession()
+    try:
+        session.open("speakers", FLAT)
+        restart_stack()
+        assert session.reconcile() == "waiting"  # the output is not back yet
+        sink("speakers", "Speakers")
+        states = []
+        until(lambda: states.append(session.reconcile()) or states[-1] == "active", seconds=10)
+        assert "rebuilt" in states, states
+        assert default() == session.name
+        player = Player()
+        try:
+            until(lambda: streams() == [session.name])
+            assert near(peaks("speakers"), Player.PEAKS)
+        finally:
+            player.stop()
+        session.close()
+        until(lambda: owned() == [] and default() == "speakers")
+        check("S03.06 after an audio server restart the route is rebuilt on the same output")
+    finally:
+        session.close()
+
+
+def levels():
+    """Return {sink: (volume percents, muted)} for the physical outputs."""
+    return {s["name"]: (tuple(v["value_percent"] for v in s["volume"].values()), s["mute"])
+            for s in json.loads(command("pactl", "-f", "json", "list", "sinks"))
+            if not s["name"].startswith("sonix_pro_")}
+
+
+def volumes():
+    quiet = sink("quiet", "Quiet")
+    session = CopySession()
+    try:
+        command("pactl", "set-sink-volume", "speakers", "70%")
+        command("pactl", "set-sink-volume", "quiet", "10%")
+        command("pactl", "set-sink-mute", "quiet", "1")
+        expected = levels()
+        assert expected["speakers"] == (("70%", "70%"), False) and expected["quiet"] == (("10%", "10%"), True)
+        session.open("speakers", FLAT, FOLLOW)
+        for turn in range(20):
+            chosen = "quiet" if turn % 2 == 0 else "speakers"
+            command("pactl", "set-default-sink", chosen)
+            assert session.reconcile() == "moved" and session.target == chosen
+            assert levels() == expected, (turn, levels())
+        check("S03.07 twenty output switches keep each output's volume and mute exactly as set")
+    finally:
+        session.close()
+        command("pactl", "set-default-sink", "speakers")
+        command("pactl", "set-sink-volume", "speakers", "100%")
+        unload(quiet)
+
+
 WORKER = """
 import os, sys, time
 sys.path.insert(0, "tests")
@@ -317,7 +508,13 @@ def run():
     moving_streams()
     rollback()
     disable()
+    follow()
+    pinned()
+    unrelated()
+    volumes()
     lifetime()
+    stale()
+    restart()
 
 
 if __name__ == "__main__":

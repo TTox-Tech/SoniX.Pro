@@ -9,6 +9,7 @@ import sys
 import threading
 import time
 
+from dsp import amplitude, db, render
 from sonix.profiles import preset_dir, read_preset
 from sonix.session import command
 from sonix.studio import Gtk, GLib, Studio
@@ -22,6 +23,26 @@ def until(condition, seconds=7):
             return
         time.sleep(0.012)
     raise AssertionError("Timed out waiting for desktop state")
+
+TONE_HZ = (1000, 400)
+
+
+def compare(label, live, *controls):
+    """Render the test tone offline with the same controls and match the live recording per tone."""
+    rate, frames = 48000, len(live[0])
+    source = [[level * math.sin(2 * math.pi * hz * n / rate) for n in range(rate * 3 // 2)]
+              for level, hz in ((0.16, TONE_HZ[0]), (0.05, TONE_HZ[1]))]
+    offline = render(*source, rate, *controls)[:2]
+    for channel in (0, 1):
+        settled = offline[channel][rate * 3 // 4:rate * 3 // 4 + frames]
+        for hz in TONE_HZ:
+            want, got = amplitude(settled, hz, rate), amplitude(live[channel], hz, rate)
+            if want > 0.005:
+                assert abs(db(got / want)) < 0.1, (label, channel, hz, got, want)
+            else:
+                assert abs(got - want) < 5e-4, (label, channel, hz, got, want)
+    print(label, "matches the offline chain", flush=True)
+
 
 def run():
     app = Gtk.Application(application_id="tech.ttox.SoniXPro.Test")
@@ -43,7 +64,7 @@ def run():
     writer = threading.Thread(target=feed, daemon=True)
     writer.start()
 
-    def measure(label, expected):
+    def measure(label, expected=None):
         time.sleep(0.2)
         recorder = subprocess.Popen(["parec", "--device=sonix_test_device.monitor", *args], stdout=subprocess.PIPE)
         try:
@@ -51,7 +72,8 @@ def run():
             data = struct.unpack("<12000f", recorder.stdout.read(48000))
             peaks = tuple(max(map(abs,data[i::2])) for i in (0,1))
             print(label, tuple(round(x,4) for x in peaks), flush=True)
-            assert all(abs(x-y)<0.002 for x,y in zip(peaks,expected)), (label,peaks,expected)
+            assert expected is None or all(abs(x-y)<0.002 for x,y in zip(peaks,expected)), (label,peaks,expected)
+            return data[0::2], data[1::2]
         finally:
             recorder.terminate()
             recorder.wait(timeout=4)
@@ -72,7 +94,16 @@ def run():
         ui.sliders["Master"].set_value(0)
         ui.sliders["EQ5"].set_value(6)
         until(lambda: ui.applied == ui.revision and not ui.busy)
-        measure("Live 1 kHz EQ", (0.3192, 0.0542))
+        compare("Live 1 kHz EQ", measure("Live 1 kHz EQ", (0.3192, 0.0542)), "EQ5=6")
+        chain = {"Clarity": 3, "Ambience": 4, "Width": 5, "Dynamics": 4, "Bass": 3, "EQ5": 6, "Master": -3}
+        for name, value in chain.items():
+            ui.sliders[name].set_value(value)
+        until(lambda: ui.applied == ui.revision and not ui.busy)
+        compare("Live full chain", measure("Live full chain"), *(f"{k}={v}" for k, v in chain.items()))
+        for name in chain:
+            ui.sliders[name].set_value(0)
+        ui.sliders["EQ5"].set_value(6)
+        until(lambda: ui.applied == ui.revision and not ui.busy)
 
         ui.save_dialog()
         dialog = next(w for w in Gtk.Window.list_toplevels() if isinstance(w,Gtk.Dialog))

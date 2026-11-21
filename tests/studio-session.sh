@@ -10,7 +10,7 @@ if [[ ${1:-} != --private ]]; then
     export XDG_RUNTIME_DIR="$runtime" PIPEWIRE_RUNTIME_DIR="$runtime" PIPEWIRE_REMOTE=pipewire-0
     export XDG_CONFIG_HOME="$runtime/config" XDG_STATE_HOME="$runtime/state" XDG_CACHE_HOME="$runtime/cache"
     export PULSE_SERVER="unix:$runtime/pulse/native" GDK_BACKEND=broadway BROADWAY_DISPLAY=:19
-    dbus-run-session -- timeout 65 bash "$script" --private
+    dbus-run-session -- timeout 90 bash "$script" --private
     exit
 fi
 [[ "$PULSE_SERVER" == "unix:$XDG_RUNTIME_DIR/pulse/native" && "$GDK_BACKEND" == broadway ]]

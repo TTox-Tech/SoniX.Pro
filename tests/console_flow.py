@@ -143,6 +143,10 @@ def menu_has(ui, action):
 
 def run():
     audio = Audio()
+    # S06.07 — a preset saved by the first release is waiting in the folder at start
+    fixture = Path(__file__).parent / "data" / "presets" / "Evening (format 1).json"
+    preset_dir().mkdir(parents=True, exist_ok=True)
+    (preset_dir() / "Evening.json").write_bytes(fixture.read_bytes())
     app = Gtk.Application(application_id="tech.ttox.SoniXPro.ConsoleTest")
     app.register()
     windows = []
@@ -157,6 +161,13 @@ def run():
     app.activate()
     ui = windows[0]
     until(lambda: not ui.busy and ui.output.rows)
+
+    old = json.loads(fixture.read_text())["controls"]
+    upgraded = json.loads((preset_dir() / "Evening.json").read_text())
+    ui.presets.set_active_id("Evening")
+    check("S06.07 an older preset is upgraded at start and opens with its own values",
+          upgraded["version"] == 2 and "Evening" in ui.presets.ids() and ui.values == old)
+    ui.presets.set_active_id("Flat")
 
     # S05.01 — one window, resizable, scenes scroll on a small screen
     app.activate()

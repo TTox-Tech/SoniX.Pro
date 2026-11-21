@@ -177,3 +177,31 @@ class OutputBindingTest(unittest.TestCase):
                                                 "bluez_output.AA_BB.1": "Speech"})
             outputs_file().write_text("{broken")
             self.assertEqual(output_presets(), {})  # a damaged file is ignored, not fatal
+
+
+class MigrationTest(unittest.TestCase):
+    """S06.07: a preset saved by the first release is upgraded with its values and response intact."""
+
+    FIXTURE = Path(__file__).parent / "data" / "presets" / "Evening (format 1).json"
+
+    def test_upgrade_keeps_values_response_and_a_backup(self):
+        from sonix.profiles import upgrade_presets
+        from sonix.response import response_db
+        original = json.loads(self.FIXTURE.read_text())["controls"]
+        with TemporaryDirectory() as root, patch.dict(os.environ, XDG_CONFIG_HOME=root):
+            preset_dir().mkdir(parents=True)
+            path = preset_dir() / "Evening.json"
+            path.write_bytes(self.FIXTURE.read_bytes())
+            (preset_dir() / "Damaged.json").write_text('{"version": 1, "controls": {"Master": 99}}')
+            self.assertEqual(upgrade_presets(), ["Evening"])
+            data = json.loads(path.read_text())
+            self.assertEqual((data["version"], data["name"]), (2, "Evening"))
+            upgraded = read_preset(path)
+            self.assertEqual(upgraded, original)
+            gains = lambda v: [v[f"EQ{i}"] for i in range(10)]
+            for hz in (31, 95, 440, 1000, 3400, 12000):
+                self.assertEqual(response_db(gains(upgraded), hz, 48000, upgraded),
+                                 response_db(gains(original), hz, 48000, original))
+            self.assertEqual(json.loads((preset_dir() / "Evening.json.v1").read_text())["controls"], original)
+            self.assertIn("99", (preset_dir() / "Damaged.json").read_text())  # left alone, not lost
+            self.assertEqual(upgrade_presets(), [])  # a second start has nothing to do

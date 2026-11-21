@@ -212,3 +212,26 @@ def bind_output(output, preset):
     if presets.get(output) != preset:
         presets[output] = preset
         write_atomically(outputs_file(), {"version": 1, "presets": presets}, replace=True)
+
+
+def upgrade_presets():
+    """Rewrite user presets saved in an older format in the current one, keeping their values.
+
+    The original file stays beside it as NAME.json.v1. A file that cannot be read is left alone,
+    so a damaged preset is never lost. Returns the names that were upgraded."""
+    upgraded = []
+    for path in sorted(preset_dir().glob("*.json")):
+        try:
+            text = path.read_text(encoding="utf-8")
+            data = json.loads(text)
+            if not isinstance(data, dict) or data.get("version") != 1:
+                continue
+            values = parse(text)
+            backup = path.with_name(path.name + ".v1")
+            if not backup.exists():
+                write_atomically(backup, data)
+            write_atomically(path, encode(values, path.stem), replace=True)
+        except (OSError, ValueError):
+            continue
+        upgraded.append(path.stem)
+    return upgraded

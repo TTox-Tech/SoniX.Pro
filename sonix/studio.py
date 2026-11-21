@@ -14,7 +14,7 @@ from gi.repository import Gdk, Gio, GLib, Gtk
 from .meter import FLOOR, Meters, text
 from .probe import server_info
 from .profiles import (EFFECTS, FACTORY, FREQUENCIES, LIMITS, PresetExists, bind_output, export_preset, import_preset,
-                       output_presets, preset_dir,
+                       output_presets, preset_dir, upgrade_presets,
                        read_preset, save_preset)
 from .session import BUILD, FOLLOW, PIN, Session, command, devices, recover
 from .theme import Theme
@@ -280,6 +280,7 @@ class Studio(Gtk.ApplicationWindow):
             self.scene_buttons[name] = button
             switch.append(button)
         header.append(switch)
+        upgrade_presets()  # presets from an earlier release open in the current format
         self.presets = PresetPicker(self.select_profile)
         for name in FACTORY:
             self.presets.append_name(name)

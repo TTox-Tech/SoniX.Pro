@@ -7,7 +7,6 @@ from tempfile import NamedTemporaryFile
 
 FREQUENCIES = (31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000)
 EFFECTS = ("Clarity", "Ambience", "Width", "Dynamics", "Bass")
-LABELS = ("Clarity", "Ambience", "Surround sound", "Dynamic boost", "Bass boost")
 LIMITS = {"Master": (-20, 12), **dict.fromkeys(EFFECTS, (0, 10)),
           **{f"EQ{i}": (-12, 12) for i in range(10)}}
 FLAT = dict.fromkeys(LIMITS, 0)

@@ -16,6 +16,7 @@
 #include <vector>
 
 extern "C" float sonix_read_peak(unsigned channel);
+extern "C" float sonix_read_reduction_db();
 
 namespace {
 const std::vector<std::string> controls{"Dry", "Master", "Clarity", "Ambience", "Width", "Dynamics", "Bass",
@@ -136,6 +137,7 @@ int main(int argc, char **argv) {
         api->connect_port(instance, i + 4, &settings[i]);
     sonix_read_peak(0);
     sonix_read_peak(1);
+    sonix_read_reduction_db();
     for (size_t start = 0; start < frames; start += block) {
         for (const auto &c : changes)
             if (c.frame <= long(start))
@@ -153,5 +155,7 @@ int main(int argc, char **argv) {
     }
     api->cleanup(instance);
     write_wav(argv[2], output, rate);
-    std::printf("{\"output_peak\": [%.9g, %.9g]}\n", sonix_read_peak(0), sonix_read_peak(1));
+    const float left = sonix_read_peak(0), right = sonix_read_peak(1);
+    std::printf("{\"output_peak\": [%.9g, %.9g], \"reduction_db\": %.9g}\n", left, right,
+                sonix_read_reduction_db());
 }

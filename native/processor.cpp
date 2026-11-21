@@ -12,6 +12,13 @@ namespace {
 // per block. The meter reader consumes peaks without taking the audio thread's lock.
 static_assert(std::atomic<float>::is_always_lock_free);
 std::array<std::atomic<float>, 2> peaks{};
+// Deepest limiter gain reduction since the last read, as a linear gain (1 means none).
+std::atomic<float> reduction_floor{1.0f};
+void publish_reduction(float gain) {
+    float old = reduction_floor.load(std::memory_order_relaxed);
+    while (gain < old && !reduction_floor.compare_exchange_weak(old, gain, std::memory_order_relaxed)) {
+    }
+}
 void publish_peak(int ch, float value) {
     float old = peaks[ch].load(std::memory_order_relaxed);
     while (old < value && !peaks[ch].compare_exchange_weak(old, value, std::memory_order_relaxed)) {
@@ -61,6 +68,7 @@ struct Peak {
 // Live control changes glide to their targets so a slider move never steps the waveform.
 // Gains move per sample; filter gains retune every `Retune` samples. Both settle in about 50 ms.
 constexpr unsigned Retune = 16;
+constexpr double Ceiling = 0.98;  // sample-peak ceiling of the enhanced path
 constexpr double Glide = 0.010;  // one-pole time constant in seconds
 
 struct Processor {
@@ -104,6 +112,7 @@ struct Processor {
         }
         const bool dry = value(Dry) > 0.5;
         float maximum[2]{};
+        double deepest = 1;
         const double step = 1.0 / (0.005 * rate);
         for (unsigned i = 0; i < n; ++i) {
             if (i % Retune == 0)
@@ -128,7 +137,9 @@ struct Processor {
             if (++cursor == delay.size())
                 cursor = 0;
             envelope = std::max({envelope * release, std::abs(x[0]), std::abs(x[1])});
-            const double reduction = 1 / std::max(1.0, envelope / 0.98);
+            const double reduction = 1 / std::max(1.0, envelope / Ceiling);
+            if (!dry)
+                deepest = std::min(deepest, reduction);
             wet_mix = std::clamp(wet_mix + (dry ? -step : step), 0.0, 1.0);
             for (int ch = 0; ch < 2; ++ch) {
                 const double input = ch ? right : left;
@@ -137,6 +148,7 @@ struct Processor {
                 maximum[ch] = std::max(maximum[ch], std::abs(output));
             }
         }
+        publish_reduction(float(deepest));
         publish_peak(0, maximum[0]);
         publish_peak(1, maximum[1]);
     }
@@ -166,6 +178,9 @@ const LV2_Descriptor descriptor = {"https://www.ttox.tech/sonix/stereo",
 } // namespace
 extern "C" float sonix_read_peak(unsigned channel) {
     return channel < 2 ? peaks[channel].exchange(0.0f, std::memory_order_relaxed) : 0.0f;
+}
+extern "C" float sonix_read_reduction_db() {
+    return -20.0f * std::log10(reduction_floor.exchange(1.0f, std::memory_order_relaxed));
 }
 LV2_SYMBOL_EXPORT const LV2_Descriptor *lv2_descriptor(uint32_t i) {
     return i == 0 ? &descriptor : nullptr;

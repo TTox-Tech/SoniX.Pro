@@ -1,7 +1,11 @@
+import struct
 import unittest
 
 import fixtures
 from dsp import RENDER, amplitude, db, render
+
+# The output ceiling as the processor holds it, in single precision.
+CEILING = struct.unpack("<f", struct.pack("<f", 0.98))[0]
 
 
 @unittest.skipUnless(RENDER.exists(), "build/sonix-render is not built; run make check")
@@ -51,6 +55,18 @@ class StereoBlockTest(unittest.TestCase):
             jump = max(curve[change - 8:change + rate // 4])
             # A sudden gain step shows as a spike far above a sine's own curvature.
             self.assertLess(jump, 1.5 * max(settled, before), (control, value, jump, settled, before))
+
+    def test_limiter_holds_the_sample_peak_ceiling(self):
+        for rate in fixtures.RATES:
+            left, right = fixtures.fixtures(rate)["level-steps"]  # peaks reach -3 dBFS
+            out_l, out_r, report = render(left, right, rate, "Master=12", "EQ5=12", "Dynamics=10")
+            self.assertLessEqual(max(map(abs, out_l + out_r)), CEILING)
+            self.assertLessEqual(max(report["output_peak"]), CEILING)
+            # -3 dBFS raised by 12 dB master, 12 dB EQ at 1 kHz and 2.6x drive, pulled down to 0.98.
+            expected = db(10 ** (-3 / 20) * 10 ** (24 / 20) * 2.6 / 0.98)
+            self.assertAlmostEqual(report["reduction_db"], expected, delta=0.3)
+            _, _, quiet = render(left, right, rate)
+            self.assertEqual(quiet["reduction_db"], 0)
 
 
 if __name__ == "__main__":

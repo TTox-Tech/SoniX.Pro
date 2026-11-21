@@ -48,7 +48,7 @@ The cloud container is Ubuntu 24.04 with PipeWire 1.0.5 (no filter-chain LV2) an
 
 | PR | Branch | Status | Purpose |
 |---|---|---|---|
-| next | `design/studio-full-app` | open, draft | Studio design v3.0: whole planned window with R15–R44 placed, interactive mock-up `docs/design/studio-app.html`, nine images, tokens, states, keyboard map. Design only, no code. |
+| #21 | `design/studio-full-app` | open, draft | Studio design v3.0: whole planned window with R15–R44 placed, interactive mock-up `docs/design/studio-app.html`, nine images, tokens, states, keyboard map. Design only, no code. |
 
 Merged: PRs #1–#19 (#16 added the research, plan v2.3 and this file; #17 recorded the approvals and build order; #18 made the docs lean and rewrote the README; #19 added the new logo). `main` is the only long-lived branch.
 
@@ -143,7 +143,7 @@ Events: `merged`, `opened`, `verified-cloud`, `verified-hw`, `failed`, `blocked`
 2026-11-21T14:14Z | docs | PR #18 | merged | lean docs and role-based README on main (de64532) | owner
 2026-11-21T14:25Z | brand | PR #19 | opened | logo redrawn from the owner's concept as exact symmetric vectors; app icon, lockups, brand sheet and README header updated | TTox.Tech
 2026-11-21T14:28Z | brand | PR #19 | merged | new logo on main (426f386); recorded late | owner
-2026-11-21T15:55Z | design | design/studio-full-app | opened | studio design v3.0: every approved requirement placed on Sound and Routing, three disclosure tiers, Advanced rack, plan tags, states, keyboard map, a11y and tokens; design only | TTox.Tech
+2026-11-21T15:55Z | design | PR #21 | opened | studio design v3.0: every approved requirement placed on Sound and Routing, three disclosure tiers, Advanced rack, plan tags, states, keyboard map, a11y and tokens; design only | TTox.Tech
 ```
 
 **Prepared by TTox.Tech** · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)

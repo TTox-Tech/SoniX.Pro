@@ -18,11 +18,22 @@ def command(*args):
         raise RuntimeError(result.stderr.strip() or f"{args[0]} exited with status {result.returncode}")
     return result.stdout.strip()
 
+def eligible(sinks):
+    """Map each stereo playback endpoint's node name to a unique label.
+
+    Node names stay distinct when descriptions repeat, so the name is the ID.
+    A repeated description gets the node name appended to keep labels apart.
+    SoniX.Pro's own sinks and the server's placeholder sink are excluded.
+    """
+    found = {s["name"]: s.get("description") or s["name"] for s in sinks
+             if not s["name"].startswith(PREFIX) and s["name"] != "auto_null"
+             and {"front-left", "front-right"} <= set(s["channel_map"].split(","))}
+    labels = list(found.values())
+    return {name: label if labels.count(label) == 1 else f"{label} · {name}"
+            for name, label in found.items()}
+
 def devices():
-    return {s["name"]: s.get("description") or s["name"] for s in
-            json.loads(command("pactl", "-f", "json", "list", "sinks"))
-            if not s["name"].startswith(PREFIX) and s["name"] != "auto_null"
-            and {"front-left", "front-right"} <= set(s["channel_map"].split(","))}
+    return eligible(json.loads(command("pactl", "-f", "json", "list", "sinks")))
 
 class Session:
     def __init__(self):
@@ -33,17 +44,27 @@ class Session:
         self.target = ""
         self.node = None
 
+    def graph(self, values):
+        """Return the filter graph that processes the owned route."""
+        return {"nodes": [{"type": "lv2", "name": "studio",
+                  "plugin": "https://www.ttox.tech/sonix/stereo", "control": dict(values, Dry=0)}],
+                "inputs": ["studio:Left","studio:Right"], "outputs": ["studio:OutLeft","studio:OutRight"]}
+
     def graph_state(self):
         objects = json.loads(command("pw-dump"))
         nodes = {o["info"]["props"].get("node.name"): o["id"] for o in objects
                  if o["type"].endswith(":Node")}
+        ports = {o["id"]: o["info"]["props"].get("audio.channel") for o in objects
+                 if o["type"].endswith(":Port")}
         links = [o["info"] for o in objects if o["type"].endswith(":Link")]
         source = nodes.get(self.name + "_out")
         destination = nodes.get(self.target)
-        channels = {link["input-port-id"] for link in links
-                    if link["output-node-id"] == source and link["input-node-id"] == destination
-                    and link["state"] in ("active", "paused")}
-        return nodes.get(self.name), len(channels) >= 2
+        # Linked means exactly left to left and right to right on the selected output.
+        pairs = [(ports.get(link["output-port-id"]), ports.get(link["input-port-id"])) for link in links
+                 if link["output-node-id"] == source and link["state"] in ("active", "paused")]
+        to_target = all(link["input-node-id"] == destination for link in links
+                        if link["output-node-id"] == source)
+        return nodes.get(self.name), to_target and sorted(pairs) == [("FL", "FL"), ("FR", "FR")]
 
     def open(self, target, values):
         validate(values)
@@ -63,16 +84,16 @@ class Session:
             self.library.sonix_close.argtypes = [ctypes.c_void_p]
             self.library.sonix_close.restype = None
         config = {"node.description": "SoniX.Pro", "audio.channels": 2, "audio.position": ["FL","FR"],
-                  "filter.graph": {"nodes": [{"type": "lv2", "name": "studio",
-                    "plugin": "https://www.ttox.tech/sonix/stereo", "control": dict(values, Dry=0)}],
-                    "inputs": ["studio:Left","studio:Right"], "outputs": ["studio:OutLeft","studio:OutRight"]},
+                  "filter.graph": self.graph(values),
                   "capture.props": {"node.name": self.name, "media.class": "Audio/Sink", "priority.session": 1},
                   "playback.props": {"node.name": self.name + "_out", "target.object": target,
                     "node.dont-fallback": True, "node.dont-move": True, "node.passive": True}}
         self.handle = self.library.sonix_open(json.dumps(config).encode())
         if not self.handle:
             raise RuntimeError("Could not create the PipeWire filter. Check the build and PipeWire LV2 support.")
+        # Any failure from here on releases the filter and returns the default output.
         try:
+            self.checkpoint("filter")
             deadline = time.monotonic() + 4
             while time.monotonic() < deadline:
                 self.node, linked = self.graph_state()
@@ -81,10 +102,17 @@ class Session:
                 time.sleep(0.08)
             else:
                 raise RuntimeError("Could not connect both channels to the selected output.")
+            self.checkpoint("linked")
             command("pactl", "set-default-sink", self.name)
-        except Exception:
+            self.checkpoint("default")
+            if command("pactl", "get-default-sink") != self.name:
+                raise RuntimeError("The audio server did not accept SoniX.Pro as the default output.")
+        except BaseException:
             self.close()
             raise
+
+    def checkpoint(self, step):
+        """Mark a completed activation step. Tests override this to inject failures."""
 
     def update(self, values, dry=False):
         validate(values)

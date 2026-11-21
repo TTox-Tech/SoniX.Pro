@@ -16,6 +16,8 @@ Build dependencies are GNU Make, a C/C++17 toolchain, pkg-config, PipeWire devel
 sudo pacman -S --needed base-devel pipewire pipewire-audio pipewire-pulse wireplumber lv2 gtk4 python-gobject libpulse
 ```
 
+Run `python3 -m sonix probe` to check the session first. It reports whether PipeWire, standalone PulseAudio or no server answers, the server version and default format, whether PipeWire's filter-chain can load LV2 plugins, and any missing command-line tools. It exits 0 only when the studio can run. Add `--json` for a machine-readable report. The report leaves out user, host and socket details. For example, Ubuntu 24.04 ships PipeWire 1.0.5 without LV2 filter support, so the probe reports the studio as unsupported there.
+
 Select your speakers or headphones and click **Enable playback**. SoniX.Pro registers a stereo sink and makes it the session default after both playback channels are connected. Default-following players can move while running. If a player pins its own output, select SoniX.Pro in that player's audio settings. **Dry bypass** keeps the route active and passes the original samples. **Disable playback** and **Quit** release the route and restore the previous default if SoniX.Pro still owns it.
 
 The Effects tab controls presence EQ, a short stereo ambience delay, stereo width, dynamic boost, bass EQ and digital master gain. The Equalizer tab provides ten bands. The stereo meters read the processor’s actual output peaks in dBFS. The enhanced path has a sample-peak ceiling of 0.98. The controls use original processing. Named user presets are stored in `$XDG_CONFIG_HOME/sonix-pro/presets` (normally `~/.config/sonix-pro/presets`).
@@ -25,6 +27,8 @@ For a desktop launcher, run `make install` (default prefix `~/.local`) and ensur
 ## Audio verification
 
 Run `make check` to exercise preset storage, the DSP and the desktop audio session. The desktop test can also be run alone with `bash tests/studio-session.sh` after building. The test starts private PipeWire, PipeWire-Pulse, WirePlumber policy and GTK Broadway sessions. It plays stereo tones before activation, measures output from the target monitor, drives GUI controls, saves and reloads a preset, checks bypass and Quit, and kills an active engine to check cleanup. It requires the test tools `dbus-run-session`, `gtk4-broadwayd`, `pacat`, `parec` and `timeout`.
+
+`make fixtures` writes the deterministic stereo reference fixtures to `build/fixtures` and checks them against `tests/fixtures.sha256`. Each file is a two-channel 32-bit float WAV at 44.1 kHz and 48 kHz: silence, a −6 dBFS impulse at 100 ms, 1 kHz level steps from −60 to −3 dBFS, −20 dBFS tones at the ten equalizer centres, and a channel-identity signal with a left-only 1 kHz tone followed by a right-only 2 kHz tone. Samples lie on the 24-bit grid so the checksums stay stable across Python versions.
 
 Hardware latency, Bluetooth and suspend/resume behaviour, desktop accessibility and qualification on Ubuntu, Kali, Parrot and Qubes AppVM remain open. Per-app routing rules, advanced EQ layouts and additional preset-library tools are future milestones.
 

@@ -1,10 +1,71 @@
 # SoniX.Pro | Phase and sprint delivery plan
 
-**Planning draft v1.0 · 20 November 2026**
+**Planning draft v2.1 · 21 November 2026** · supersedes v2.0 of 20 November 2026
 
 **Delivery owner** — TTox.Tech · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)
 
 The plan delivers a native Linux playback enhancer, beginning with a CachyOS hardware alpha. Each row in the sprint register represents **one proposed atomic Git commit** and includes the observation that makes it reviewable. All implementation rows are planned. The product contract and quality budgets are in the [PRD](PRD.md).
+
+## What v2.0 changes
+
+v2.0 keeps the v1.0 sprint register (S01–S12) and its requirement mapping unchanged. It adds three things:
+
+1. **Implementation status.** The `feature/linux-studio` branch delivered an early desktop studio ahead of the planned order. The status table below records which rows that work touches. A row stays open until its own verification evidence is attached.
+2. **A capability audit against FxSound and EasyEffects.** The audit asks which everyday conveniences listeners expect from a playback enhancer and which of them the v1.0 plan leaves out.
+3. **Proposed requirements R15–R24 and a proposed Phase F (S13–S16).** These are **proposals only**. They are not part of the [PRD](PRD.md) contract, carry no release commitment and need owner approval before any row is scheduled. Approving one means first adding it to the PRD with its acceptance case, then moving its sprint rows into an existing or new phase.
+
+## What v2.1 changes
+
+v2.1 replaces the tabbed Effects/Equalizer window with a single studio console, specified in [Studio console design](design/STUDIO-CONSOLE.md). EQ bands become vertical faders under a live response curve, the character effects become rotary knobs, and the output meters move beside the master fader. The S05 rows are restated for the console and S05.11–S05.14 are added. S07.05 and S08 gain console-specific checks, and S08.08 is added for contrast and colour independence. The engine contract, requirement IDs and sprint order are unchanged.
+
+## Implementation status at v2.0
+
+The studio work replaces the CLI-only prototype with a GTK 4 window and an original C++ processor running inside a client-owned PipeWire filter. The PRD proposed Qt 6 as a starting choice. GTK 4 is the implemented choice and should be confirmed at the S01.06 architecture decision. Evidence comes from the commits on `feature/linux-studio` and `make check`. Hardware evidence is still outstanding.
+
+| Area | Delivered on the studio branch | Rows touched | Still open before the row can close |
+|---|---|---|---|
+| Routing | Session-owned stereo sink, default switch after both channels link, moving default-following players, restoring the previous default on Disable/Quit, cleanup after an engine kill | S02.02, S02.04, S02.05, S02.07, S03.05 | Pin/follow policies, waiting state, server restart, suspend/resume, physical-rig runs (S03) |
+| DSP | Ten-band EQ, presence/ambience/width/dynamic boost/bass effects, master gain, 0.98 sample-peak ceiling, dry bypass, output peak meters | S04.01–S04.06, S04.07 (output only), S07.01–S07.03 (partial) | Tolerance fixtures at 44.1/48 kHz, smoothing measurement, latency vs baseline, level-matched audition |
+| Desktop | GTK 4 window with live controls, enable/bypass/disable/quit | S05.01, S05.03, S05.05–S05.09 | Single-instance focus, follow/pin UI, retry flow, Orca and keyboard audit (S08). v2.1: the tabbed sliders and strip meters are superseded by the studio console, so S05.05–S05.07 reopen against S05.11–S05.14 |
+| Presets | Named user presets under XDG config, failed-save and retried-write tests | S06.01–S06.03 | Versioned schema, import/export, device binding, migration |
+| Packaging | Desktop launcher installed by `make install` | S06.08 | Arch package recipe and CachyOS qualification run (S06.09–S06.10) |
+| Verification | Private PipeWire/WirePlumber/Broadway session test driving the GUI and measuring the monitor | Supports S02, S04, S05 | Physical hardware, Bluetooth, suspend/resume, other distros |
+
+## Capability audit against FxSound and EasyEffects
+
+The comparison uses each project’s public documentation, release notes and issue tracker as of 20 November 2026. It is a feature-presence survey, not a listening or quality comparison. Re-check each cell against a pinned release before citing it outside this plan. FxSound targets Windows; EasyEffects is the most widely used PipeWire effects host on Linux. [FxSound](https://github.com/fxsound2/fxsound-app) · [EasyEffects](https://github.com/wwmm/easyeffects)
+
+| Capability | FxSound | EasyEffects | SoniX.Pro v1.0 plan | v2.0 proposal |
+|---|---|---|---|---|
+| Keep processing with the window closed | Runs from the tray in the background | Can run as a background service | Quit releases the route; no close-to-background mode | R15 |
+| Restore the previous session at launch | Restores last state and can start with the OS | Restores last state; can start with the session | R01 starts disabled on first launch; later launches unspecified | R16 |
+| Bound total boost; true-peak ceiling | Single output gain; no stated true-peak limit | Limiter/maximizer plugins configurable by the user | Sample-peak limiter; true-peak deferred in PRD gates | R17 |
+| Loudness metering (LUFS) | Not offered | Level meter with loudness readouts | Peak meters in dBFS; LU only inside audition (R07) | R18 |
+| Layered presets (device + content) | One active preset; per-device recall | Per-device preset autoload | One preset bound per device (R08) | R19 |
+| Headphone correction from AutoEQ | Not offered | Imports parametric EQ files, used with AutoEQ output | R14 advanced import of “a documented format” | R20 |
+| Bluetooth codec and profile display | Not offered | Not offered in the main UI | Status shows backend and format only (R10) | R21 |
+| System tray | Primary control surface | Relies on background mode and desktop integration | Tray optional; S05.09 checks Quit without a tray | R22 |
+| Global hotkeys | Configurable shortcuts for on/off and presets | Not a core feature | Not planned | R23 |
+| Shareable measurement evidence | Not offered | Not offered | Evidence stays in qualification records | R24 |
+
+## Proposed requirements R15–R24
+
+**Status: proposed.** None of these is part of the PRD contract. Each row keeps v1.0 safety rules: the route stays owned and recoverable (R04), OS volume stays with the OS (R05), and every essential action stays reachable without a tray (R09).
+
+| ID | Proposed user-visible contract | Proposed acceptance case | Interacts with |
+|---|---|---|---|
+| R15 · Background mode | An opt-in setting keeps the engine active when the window closes. A visible indicator and an explicit Quit remain available. Default stays “closing the window quits”. | With the option on, close the window during playback: audio stays enhanced and a status surface shows Active. Quit from that surface releases the route as R04 requires. With the option off, closing behaves as Quit. | R04, R09, R22 |
+| R16 · State restore on launch | After the first run, an opt-in setting restores enabled state, output policy and active preset on launch, including login autostart. A pinned device that is absent enters Waiting rather than falling back. | Enable, choose a preset, log out and back in: the same route and response return without user action. Remove the pinned device first: launch enters Waiting and plays nothing on another endpoint. | R01, R02, R03, R08 |
+| R17 · Gain limits and true-peak limiter | Cap the combined preamp, EQ and effect boost at a configured maximum and show remaining headroom. Offer an oversampled true-peak ceiling in dBTP alongside the sample-peak limiter. | Stack maximum boosts: the cap holds and the UI reports it. Intersample-peak fixtures stay under the dBTP ceiling measured with ≥4× oversampling. Added latency is recorded separately from S01.04. | R06, S04.05, S07.05 |
+| R18 · Loudness metering | Show momentary, short-term and integrated loudness in LUFS following ITU-R BS.1770, with reset. | Calibrated EBU R128 test signals read within ±0.1 LU. Metering runs outside the audio callback and stays within the S08.06 idle budget when hidden. | R06, R07, S08.04 |
+| R19 · Layered presets | A preset can stack a device layer (correction), a listening layer (taste) and live tweaks. The UI shows each layer and the resolved result. Portable export carries listening layers only. | Switch devices: the device layer changes and the listening layer stays. Export/import on a second install reproduces the listening response. A layer edit changes only that layer. | R08, R14 |
+| R20 · AutoEQ import | Import a user-supplied AutoEQ parametric profile, preview the curve and required preamp, then apply it as a device layer. Bundling AutoEQ data waits for a licence review. | Import a known profile and compare rendered response per channel at 44.1/48 kHz. Unsupported filter lines are reported with their line numbers. Cancel restores the previous layer. | R14, R19, S12.02 |
+| R21 · Bluetooth codec display | For a Bluetooth output, show the active profile and codec read from PipeWire device properties. Warn when the output drops to a headset (call) profile. Display only; no codec switching. | Connect an A2DP headset: codec and profile match `pw-dump`. Start a call that switches to a headset profile: the warning appears and clears afterward. | R10 |
+| R22 · Tray | An optional StatusNotifierItem offers enable/disable, bypass, preset choice, open window and Quit. Its absence hides no function. | On a desktop with a tray host, every tray action matches the window action and engine state. On one without a host, the app starts normally and logs nothing alarming. | R09, R15, S05.09 |
+| R23 · Hotkeys | Opt-in global shortcuts for enable, bypass and next preset through the desktop GlobalShortcuts portal. No input monitoring outside the portal. | Bind each action on a Wayland session with portal support and verify the engine state change. Without portal support the setting explains why it is unavailable. | R09 |
+| R24 · Measurement cards | Export a card (image plus machine-readable data) for a preset and output: rendered frequency response, added latency, peak and loudness readings, build revision and test date. Exclude device serials, paths and app titles. | Generate a card from the deterministic fixture: values match the qualification run. Inspect the data file: excluded fields are absent. | R10, S08.05 |
+
+**Decisions needed before scheduling.** Which proposals enter Linux v1 versus a later release; whether R15/R16 change the R01 first-launch rule or only later launches; whether R17’s true-peak limiter replaces or follows the sample-peak limiter; the AutoEQ licence position for R20; and whether R23 targets only portal-capable sessions.
 
 ## Schedule and dependencies
 
@@ -17,6 +78,7 @@ Planning assumption: one primary engineer with access to an audio test rig and s
 | C · Daily-use features | S07–S08 | 13–16 | Reproducible DSP and GUI | Original effects, level-matched audition, Orca workflow and diagnostics meet their gates. |
 | D · Linux v1 qualification | S09–S10 | 17–20 | Alpha and daily-use gates | Publish a tested support matrix for CachyOS, Ubuntu, Kali, Parrot OS and Qubes AppVM. Each entry needs its own result. |
 | E · Advanced preview | S11–S12 | 21–24 | Qualified core release | Per-app profiles and headphone correction pass isolation and response tests. |
+| F · Everyday convenience *(proposed)* | S13–S16 | Unscheduled | Owner approval of R15–R24 and their PRD entries | Not scheduled. Estimate after approval; rows may move into Phases B–E instead. |
 
 ## Commit, attribution and integration policy
 
@@ -121,14 +183,18 @@ Project-Website: https://www.ttox.tech
 | S05.02 | `feat(gui): show backend readiness and recovery state` | Simulate absent server, waiting and active-with-silence. Text matches engine state. |
 | S05.03 | `feat(gui): switch enhancement on and off` | Click Enable with browser audio playing. Click Disable and verify direct playback. |
 | S05.04 | `feat(gui): expose follow and pin output policies` | Select between identically named outputs and observe actual routed endpoint. |
-| S05.05 | `feat(gui): edit equalizer bands during playback` | Change a band from the keyboard and verify its measured effect. |
-| S05.06 | `feat(gui): expose digital preamp gain` | Change preamp and verify system volume remains constant. |
-| S05.07 | `feat(gui): display calibrated level meters` | Compare meter values with the deterministic fixture. |
-| S05.08 | `feat(gui): audition dry bypass` | A/B toggle preserves route and clearly identifies dry playback. |
+| S05.05 | `feat(gui): edit equalizer bands on vertical faders` | Ten faders, 31 Hz–16 kHz left to right, ±12 dB. Change a band by drag, scroll, typed value and keyboard (0.5/0.1/3 dB steps, Home resets), and verify its measured effect. |
+| S05.06 | `feat(gui): expose master gain on the output fader` | Master fader −20 to +12 dB beside the meters. Change it and verify system volume remains constant. |
+| S05.07 | `feat(gui): display calibrated output meters` | Full-height L/R meter, −60 to 0 dBFS, 1.5 s peak hold, 20 dB/s release, clip latch labelled CLIP. Readouts match the deterministic fixture within 0.1 dB. |
+| S05.08 | `feat(gui): audition dry bypass` | Processed/Dry switch in the transport bar preserves the route and clearly identifies dry playback in the status line. |
 | S05.09 | `feat(gui): release the session on explicit quit` | Player continues after the app quits with or without a tray. |
 | S05.10 | `feat(gui): retry a failed audio connection` | Recover an interrupted backend from the window without restarting the player. |
+| S05.11 | `feat(gui): replace effect and equalizer tabs with one console view` | Transport bar, Equalizer, Character and Output zones visible together with no tabs at 1280 × 720. Below 1100 px the Character zone moves under the Equalizer and nothing is clipped. |
+| S05.12 | `feat(gui): draw the live equalizer response curve` | Curve uses the engine's peaking formula and Q. It matches the S04 fixture response at 44.1 and 48 kHz within ±0.25 dB and redraws during a fader drag. |
+| S05.13 | `feat(gui): set character amounts with rotary knobs` | Clarity, Ambience, Width, Dynamics and Bass as 0–10 knobs with vertical drag, fine Shift drag, scroll, typed value and double-click reset. Values round-trip through a saved preset. |
+| S05.14 | `style(gui): apply the studio console theme` | One window-scoped CSS provider. The console renders the same under Breeze and Adwaita, follows the light/dark preference, and uses the accent only for lit state. |
 
-**Gate** — A listener completes launch→select→enable→EQ→bypass→quit on a real desktop while a video plays.
+**Gate** — A listener completes launch→select→enable→EQ→bypass→quit on a real desktop while a video plays, using only the console view, with no tabs. The design review compares the build against [Studio console design](design/STUDIO-CONSOLE.md).
 
 ### S06 · Preserve presets and package the alpha
 
@@ -161,7 +227,7 @@ Project-Website: https://www.ttox.tech
 | S07.02 | `feat(effects): add an adjustable clarity control` | Speech fixture shows the documented response without exceeding the limiter ceiling. |
 | S07.03 | `feat(effects): add a dynamics control` | Stepped-amplitude fixture demonstrates the intended gain envelope. |
 | S07.04 | `feat(audition): add level-matched comparison` | Integrated loudness difference ≤1 LU on reference excerpts with adequate headroom. |
-| S07.05 | `feat(gui): indicate limiter gain reduction` | Deliberately limited tone shows the same reduction as engine telemetry. |
+| S07.05 | `feat(gui): indicate limiter gain reduction` | GR meter beside the output meters grows downward from 0 dB on the same scale. A deliberately limited tone shows the same reduction as engine telemetry within 0.1 dB. |
 | S07.06 | `feat(presets): ship original listening presets` | Factory IDs stay stable. User adjustments save as user-owned data. |
 
 **Gate** — Compare speech, music and game excerpts at matched levels. Record the fixture, measured response and listening observations for each control.
@@ -172,13 +238,14 @@ Project-Website: https://www.ttox.tech
 
 | ID | One commit | Verification |
 |---|---|---|
-| S08.01 | `fix(a11y): expose names units and state to Orca` | Screen reader announces output, gain, frequency and bypass state. |
-| S08.02 | `fix(a11y): complete the keyboard-only workflow` | Save, restore and bypass without a pointing device or focus trap. |
-| S08.03 | `fix(gui): retain all controls at high display scaling` | At 200% on the target small screen every action remains reachable. |
-| S08.04 | `perf(gui): suspend unnecessary meter animation` | Hidden window or reduced-motion preference stops redraw work. |
+| S08.01 | `fix(a11y): expose names units and state to Orca` | Faders and knobs are accessible ranges. Orca announces "Equalizer 31 hertz, plus 4.0 decibels", "Clarity, 6.5 of 10", the output, and the Processed/Dry state. Ctrl+L speaks the meter readings and clip is announced once. |
+| S08.02 | `fix(a11y): complete the keyboard-only workflow` | Tab order follows the console left to right. Adjust a band, a knob and Master, then save, restore and toggle Processed/Dry without a pointing device or focus trap. A focus ring is visible on every control. |
+| S08.03 | `fix(gui): retain all controls at high display scaling` | At 200% on a 1366 × 768 screen the console reflows and scrolls as a whole. Every fader, knob and menu action remains reachable. |
+| S08.04 | `perf(gui): suspend unnecessary meter animation` | Hidden or minimised window stops meter and curve redraws. The reduced-motion preference switches meters to 4 Hz numeric updates. |
 | S08.05 | `feat(diagnostics): export a local audio state report` | Inspect exported build, format, backend and timing fields. Assert excluded fields stay absent. |
 | S08.06 | `test(perf): measure idle and repeated reconnect cost` | Ten-minute idle average and 100 reconnect samples meet agreed budgets. |
 | S08.07 | `test(audio): record the continuity stress run` | Thirty-minute run, 100 adjustments and ten unrelated hotplugs meet PRD thresholds. Load and save a large supported preset during playback. Record callback duration, graph deadlines and xruns against the direct baseline. |
+| S08.08 | `fix(a11y): keep console state readable without colour` | Under the high-contrast preference, text and the accent meet 4.5:1. Clip, power, modified and bypass states each carry a word or shape as well as colour. |
 
 **Gate** — Orca, keyboard, scaling, privacy and hardware performance reports link to the same release candidate revision or a documented equivalent build.
 
@@ -242,6 +309,61 @@ Project-Website: https://www.ttox.tech
 | S12.05 | `test(profiles): qualify headphone correction response` | Compare against a known profile at both supported rates and record channel-specific error. |
 
 **Gate** — Ship only documented import formats with passing fixtures. Evaluate IR convolution, mic effects and physical multichannel as separate product proposals after this review.
+
+## Phase F · Everyday convenience (proposed)
+
+**Status: proposed.** These rows illustrate how R15–R24 would split into atomic commits. They are not scheduled and do not count toward any release gate until the owner approves the requirement and it is added to the PRD.
+
+### S13 · Stay running and come back the same way *(proposed)*
+
+**Depends on** S03, S05, S06. **Requirements** — R15, R16, R22.
+
+| ID | One commit | Verification |
+|---|---|---|
+| S13.01 | `feat(gui): keep the engine active after closing the window` | Opt-in close keeps enhanced playback. Default close still releases the route. |
+| S13.02 | `feat(session): restore the last route and preset on launch` | Logout/login restores state. An absent pinned device enters Waiting. |
+| S13.03 | `feat(desktop): start the studio with the user session` | Autostart entry launches as a normal user and honours the restore setting. |
+| S13.04 | `feat(tray): mirror essential actions in a status notifier` | Each tray action matches window state. No tray host leaves the app fully usable. |
+
+**Gate** — Ten logout/login and close/reopen cycles produce no orphan route, duplicate engine or wrong-speaker output.
+
+### S14 · Protect headroom and show loudness *(proposed)*
+
+**Depends on** S04, S07. **Requirements** — R17, R18.
+
+| ID | One commit | Verification |
+|---|---|---|
+| S14.01 | `feat(dsp): cap combined boost at a configured maximum` | Stacked maximum boosts stay at the cap. UI reports remaining headroom. |
+| S14.02 | `feat(dsp): add an oversampled true-peak limiter` | Intersample-peak fixtures stay under the dBTP ceiling. Added latency recorded. |
+| S14.03 | `feat(meters): measure loudness in LUFS` | EBU R128 conformance signals read within ±0.1 LU. |
+| S14.04 | `feat(gui): display loudness and limiter headroom` | Meter values match engine telemetry. Hidden window stops redraw work. |
+
+**Gate** — Continuity stress run (S08.07) repeats with the true-peak limiter on and meets the same thresholds.
+
+### S15 · Layered presets and AutoEQ *(proposed)*
+
+**Depends on** S06, S12. **Requirements** — R19, R20.
+
+| ID | One commit | Verification |
+|---|---|---|
+| S15.01 | `feat(presets): store device and listening layers separately` | Device switch changes only the device layer. Schema migration preserves v1 presets. |
+| S15.02 | `feat(presets): export listening layers without device data` | Exported file contains no device identity. Round trip reproduces response. |
+| S15.03 | `feat(profiles): import AutoEQ parametric profiles` | Known profile renders within tolerance per channel. Bad lines are reported. |
+| S15.04 | `feat(gui): preview and apply a correction layer` | Preview shows curve and preamp. Cancel restores the previous layer. |
+
+**Gate** — Cross-distro portability test (S09.05) passes with a layered preset.
+
+### S16 · Status, shortcuts and evidence *(proposed)*
+
+**Depends on** S05, S08. **Requirements** — R21, R23, R24.
+
+| ID | One commit | Verification |
+|---|---|---|
+| S16.01 | `feat(status): show the Bluetooth profile and codec` | Displayed values match `pw-dump`. Headset-profile fallback raises and clears a warning. |
+| S16.02 | `feat(shortcuts): bind global actions through the desktop portal` | Each bound action changes engine state on a portal-capable session. |
+| S16.03 | `feat(diagnostics): export a measurement card` | Card values match the fixture run. Excluded fields are absent. |
+
+**Gate** — Orca and keyboard audit (S08.01–S08.02) repeats over every new control.
 
 ## Delivery evidence
 

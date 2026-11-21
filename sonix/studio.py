@@ -199,6 +199,7 @@ class Studio(Gtk.ApplicationWindow):
         self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="audio-control")
         self.active = self.busy = self.closing = self.loading = self.waiting = False
         self.offline = self.wanted = False
+        self.failure = None  # why the last Power press failed, until the next one
         self.pending = 0
         self.revision = self.applied = 0
         self.values = FACTORY["Flat"].copy()
@@ -487,6 +488,8 @@ class Studio(Gtk.ApplicationWindow):
             name = self.output.label(self.session.target if self.active and self.session.target else self.target())
             if self.offline:
                 message = "No audio server answered. Start PipeWire, then retry."
+            elif self.failure and not self.active:
+                message = self.failure
             elif self.active and self.waiting:
                 message = f"{name} · waiting for the output to return"
             elif self.active and self.bypass.get_active():
@@ -502,7 +505,7 @@ class Studio(Gtk.ApplicationWindow):
             if self.sample_spec and not self.offline:
                 message += " · " + self.sample_spec
         self.status.set_text(message)
-        self.status_retry.set_visible(self.offline)
+        self.status_retry.set_visible(self.offline or bool(self.failure and not self.active))
         self.status_policy.set_text("Follow default output" if self.policy() == FOLLOW
                                     else "Pinned output")
 
@@ -630,9 +633,10 @@ class Studio(Gtk.ApplicationWindow):
 
         def failed(error):
             self.active = bool(self.session.handle)
-            self.offline = "connect" in str(error).lower() or "server" in str(error).lower()
-            self.show_status(f"Could not turn on: {error}" if starting else str(error))
-            self.status_retry.set_visible(True)
+            self.failure = f"Could not turn on: {error}" if starting else str(error)
+            self.show_status()
+            self.discover()  # a rescan tells a missing server apart from a missing output
+        self.failure = None
         self.job(work, done, failed)
         return True
 

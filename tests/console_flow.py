@@ -51,6 +51,7 @@ class Audio:
 
     def __init__(self):
         self.server, self.default_output, self.state, self.calls = True, "alsa_output.hdmi", "active", []
+        self.refuse = None  # an error the next open raises while the server is up
         outer = self
 
         class Session:
@@ -59,6 +60,8 @@ class Audio:
 
             def open(self, target, values, policy=PIN):
                 outer.need()
+                if outer.refuse:
+                    raise RuntimeError(outer.refuse)
                 outer.calls.append(("open", target, policy))
                 self.handle, self.target = 1, target
 
@@ -334,6 +337,19 @@ def run():
           not hidden & texts and not any(b.title in ("Fair compare", "Compare") for b in buttons))
     check("S05.16 ? opens the shortcut sheet", ui.show_shortcuts()
           and any(w.get_title() == "Keyboard shortcuts" for w in Gtk.Window.list_toplevels()))
+
+    # S05.02 — an output that will not link is not an offline server
+    ui.power.emit("clicked")
+    until(lambda: not ui.active and not ui.busy)
+    audio.refuse = "Could not connect both channels to the selected output."
+    ui.power.emit("clicked")
+    until(lambda: not ui.busy and "both channels" in ui.status.get_text())
+    check("S05.02 a failed link reads OFF with the reason, not OFFLINE",
+          word(ui) == "OFF" and not ui.offline and ui.status_retry.get_visible())
+    audio.refuse = None
+    ui.status_retry.emit("clicked")
+    until(lambda: not ui.busy and ui.active, seconds=6)
+    check("S05.10 Retry after a failed link turns the route on", word(ui) == "ACTIVE")
 
     # S05.10 — the audio system goes away, Power fails, the listener retries once it is back
     ui.power.emit("clicked")

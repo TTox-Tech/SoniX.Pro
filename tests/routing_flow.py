@@ -104,7 +104,7 @@ def near(found, expected, tolerance=0.002):
 def streams():
     """Return the sink name each pacat playback stream is connected to."""
     index = {s["index"]: s["name"] for s in json.loads(command("pactl", "-f", "json", "list", "sinks"))}
-    return [index.get(i["sink"]) for i in json.loads(command("pactl", "-f", "json", "list", "sink-inputs"))
+    return [index.get(i["sink"], "?") for i in json.loads(command("pactl", "-f", "json", "list", "sink-inputs"))
             if i["properties"].get("application.process.binary") == "pacat"]
 
 
@@ -168,6 +168,19 @@ def channels():
         unload(spare)
 
 
+def new_streams():
+    session = CopySession()
+    late = None
+    try:
+        session.open("speakers", FLAT)
+        late = Player()
+        until(lambda: streams() == [session.name])
+        check("S02.04 a stream started after enable plays through the route")
+    finally:
+        session.close()
+        if late:
+            late.stop()
+
 WORKER = """
 import os, sys, time
 sys.path.insert(0, "tests")
@@ -224,6 +237,7 @@ def run():
     until(lambda: default() == "speakers")
     endpoints()
     channels()
+    new_streams()
     lifetime()
 
 

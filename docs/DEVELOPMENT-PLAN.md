@@ -1,6 +1,6 @@
 # SoniX.Pro | Phase and sprint delivery plan
 
-**Planning draft v2.0 · 20 November 2026** · supersedes v1.0 of the same date
+**Planning draft v2.1 · 21 November 2026** · supersedes v2.0 of 20 November 2026
 
 **Delivery owner** — TTox.Tech · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)
 
@@ -14,6 +14,10 @@ v2.0 keeps the v1.0 sprint register (S01–S12) and its requirement mapping unch
 2. **A capability audit against FxSound and EasyEffects.** The audit asks which everyday conveniences listeners expect from a playback enhancer and which of them the v1.0 plan leaves out.
 3. **Proposed requirements R15–R24 and a proposed Phase F (S13–S16).** These are **proposals only**. They are not part of the [PRD](PRD.md) contract, carry no release commitment and need owner approval before any row is scheduled. Approving one means first adding it to the PRD with its acceptance case, then moving its sprint rows into an existing or new phase.
 
+## What v2.1 changes
+
+v2.1 replaces the tabbed Effects/Equalizer window with a single studio console, specified in [Studio console design](design/STUDIO-CONSOLE.md). EQ bands become vertical faders under a live response curve, the character effects become rotary knobs, and the output meters move beside the master fader. The S05 rows are restated for the console and S05.11–S05.14 are added. S07.05 and S08 gain console-specific checks, and S08.08 is added for contrast and colour independence. The engine contract, requirement IDs and sprint order are unchanged.
+
 ## Implementation status at v2.0
 
 The studio work replaces the CLI-only prototype with a GTK 4 window and an original C++ processor running inside a client-owned PipeWire filter. The PRD proposed Qt 6 as a starting choice. GTK 4 is the implemented choice and should be confirmed at the S01.06 architecture decision. Evidence comes from the commits on `feature/linux-studio` and `make check`. Hardware evidence is still outstanding.
@@ -22,7 +26,7 @@ The studio work replaces the CLI-only prototype with a GTK 4 window and an origi
 |---|---|---|---|
 | Routing | Session-owned stereo sink, default switch after both channels link, moving default-following players, restoring the previous default on Disable/Quit, cleanup after an engine kill | S02.02, S02.04, S02.05, S02.07, S03.05 | Pin/follow policies, waiting state, server restart, suspend/resume, physical-rig runs (S03) |
 | DSP | Ten-band EQ, presence/ambience/width/dynamic boost/bass effects, master gain, 0.98 sample-peak ceiling, dry bypass, output peak meters | S04.01–S04.06, S04.07 (output only), S07.01–S07.03 (partial) | Tolerance fixtures at 44.1/48 kHz, smoothing measurement, latency vs baseline, level-matched audition |
-| Desktop | GTK 4 window with live controls, enable/bypass/disable/quit | S05.01, S05.03, S05.05–S05.09 | Single-instance focus, follow/pin UI, retry flow, Orca and keyboard audit (S08) |
+| Desktop | GTK 4 window with live controls, enable/bypass/disable/quit | S05.01, S05.03, S05.05–S05.09 | Single-instance focus, follow/pin UI, retry flow, Orca and keyboard audit (S08). v2.1: the tabbed sliders and strip meters are superseded by the studio console, so S05.05–S05.07 reopen against S05.11–S05.14 |
 | Presets | Named user presets under XDG config, failed-save and retried-write tests | S06.01–S06.03 | Versioned schema, import/export, device binding, migration |
 | Packaging | Desktop launcher installed by `make install` | S06.08 | Arch package recipe and CachyOS qualification run (S06.09–S06.10) |
 | Verification | Private PipeWire/WirePlumber/Broadway session test driving the GUI and measuring the monitor | Supports S02, S04, S05 | Physical hardware, Bluetooth, suspend/resume, other distros |
@@ -179,14 +183,18 @@ Project-Website: https://www.ttox.tech
 | S05.02 | `feat(gui): show backend readiness and recovery state` | Simulate absent server, waiting and active-with-silence. Text matches engine state. |
 | S05.03 | `feat(gui): switch enhancement on and off` | Click Enable with browser audio playing. Click Disable and verify direct playback. |
 | S05.04 | `feat(gui): expose follow and pin output policies` | Select between identically named outputs and observe actual routed endpoint. |
-| S05.05 | `feat(gui): edit equalizer bands during playback` | Change a band from the keyboard and verify its measured effect. |
-| S05.06 | `feat(gui): expose digital preamp gain` | Change preamp and verify system volume remains constant. |
-| S05.07 | `feat(gui): display calibrated level meters` | Compare meter values with the deterministic fixture. |
-| S05.08 | `feat(gui): audition dry bypass` | A/B toggle preserves route and clearly identifies dry playback. |
+| S05.05 | `feat(gui): edit equalizer bands on vertical faders` | Ten faders, 31 Hz–16 kHz left to right, ±12 dB. Change a band by drag, scroll, typed value and keyboard (0.5/0.1/3 dB steps, Home resets), and verify its measured effect. |
+| S05.06 | `feat(gui): expose master gain on the output fader` | Master fader −20 to +12 dB beside the meters. Change it and verify system volume remains constant. |
+| S05.07 | `feat(gui): display calibrated output meters` | Full-height L/R meter, −60 to 0 dBFS, 1.5 s peak hold, 20 dB/s release, clip latch labelled CLIP. Readouts match the deterministic fixture within 0.1 dB. |
+| S05.08 | `feat(gui): audition dry bypass` | Processed/Dry switch in the transport bar preserves the route and clearly identifies dry playback in the status line. |
 | S05.09 | `feat(gui): release the session on explicit quit` | Player continues after the app quits with or without a tray. |
 | S05.10 | `feat(gui): retry a failed audio connection` | Recover an interrupted backend from the window without restarting the player. |
+| S05.11 | `feat(gui): replace effect and equalizer tabs with one console view` | Transport bar, Equalizer, Character and Output zones visible together with no tabs at 1280 × 720. Below 1100 px the Character zone moves under the Equalizer and nothing is clipped. |
+| S05.12 | `feat(gui): draw the live equalizer response curve` | Curve uses the engine's peaking formula and Q. It matches the S04 fixture response at 44.1 and 48 kHz within ±0.25 dB and redraws during a fader drag. |
+| S05.13 | `feat(gui): set character amounts with rotary knobs` | Clarity, Ambience, Width, Dynamics and Bass as 0–10 knobs with vertical drag, fine Shift drag, scroll, typed value and double-click reset. Values round-trip through a saved preset. |
+| S05.14 | `style(gui): apply the studio console theme` | One window-scoped CSS provider. The console renders the same under Breeze and Adwaita, follows the light/dark preference, and uses the accent only for lit state. |
 
-**Gate** — A listener completes launch→select→enable→EQ→bypass→quit on a real desktop while a video plays.
+**Gate** — A listener completes launch→select→enable→EQ→bypass→quit on a real desktop while a video plays, using only the console view, with no tabs. The design review compares the build against [Studio console design](design/STUDIO-CONSOLE.md).
 
 ### S06 · Preserve presets and package the alpha
 
@@ -219,7 +227,7 @@ Project-Website: https://www.ttox.tech
 | S07.02 | `feat(effects): add an adjustable clarity control` | Speech fixture shows the documented response without exceeding the limiter ceiling. |
 | S07.03 | `feat(effects): add a dynamics control` | Stepped-amplitude fixture demonstrates the intended gain envelope. |
 | S07.04 | `feat(audition): add level-matched comparison` | Integrated loudness difference ≤1 LU on reference excerpts with adequate headroom. |
-| S07.05 | `feat(gui): indicate limiter gain reduction` | Deliberately limited tone shows the same reduction as engine telemetry. |
+| S07.05 | `feat(gui): indicate limiter gain reduction` | GR meter beside the output meters grows downward from 0 dB on the same scale. A deliberately limited tone shows the same reduction as engine telemetry within 0.1 dB. |
 | S07.06 | `feat(presets): ship original listening presets` | Factory IDs stay stable. User adjustments save as user-owned data. |
 
 **Gate** — Compare speech, music and game excerpts at matched levels. Record the fixture, measured response and listening observations for each control.
@@ -230,13 +238,14 @@ Project-Website: https://www.ttox.tech
 
 | ID | One commit | Verification |
 |---|---|---|
-| S08.01 | `fix(a11y): expose names units and state to Orca` | Screen reader announces output, gain, frequency and bypass state. |
-| S08.02 | `fix(a11y): complete the keyboard-only workflow` | Save, restore and bypass without a pointing device or focus trap. |
-| S08.03 | `fix(gui): retain all controls at high display scaling` | At 200% on the target small screen every action remains reachable. |
-| S08.04 | `perf(gui): suspend unnecessary meter animation` | Hidden window or reduced-motion preference stops redraw work. |
+| S08.01 | `fix(a11y): expose names units and state to Orca` | Faders and knobs are accessible ranges. Orca announces "Equalizer 31 hertz, plus 4.0 decibels", "Clarity, 6.5 of 10", the output, and the Processed/Dry state. Ctrl+L speaks the meter readings and clip is announced once. |
+| S08.02 | `fix(a11y): complete the keyboard-only workflow` | Tab order follows the console left to right. Adjust a band, a knob and Master, then save, restore and toggle Processed/Dry without a pointing device or focus trap. A focus ring is visible on every control. |
+| S08.03 | `fix(gui): retain all controls at high display scaling` | At 200% on a 1366 × 768 screen the console reflows and scrolls as a whole. Every fader, knob and menu action remains reachable. |
+| S08.04 | `perf(gui): suspend unnecessary meter animation` | Hidden or minimised window stops meter and curve redraws. The reduced-motion preference switches meters to 4 Hz numeric updates. |
 | S08.05 | `feat(diagnostics): export a local audio state report` | Inspect exported build, format, backend and timing fields. Assert excluded fields stay absent. |
 | S08.06 | `test(perf): measure idle and repeated reconnect cost` | Ten-minute idle average and 100 reconnect samples meet agreed budgets. |
 | S08.07 | `test(audio): record the continuity stress run` | Thirty-minute run, 100 adjustments and ten unrelated hotplugs meet PRD thresholds. Load and save a large supported preset during playback. Record callback duration, graph deadlines and xruns against the direct baseline. |
+| S08.08 | `fix(a11y): keep console state readable without colour` | Under the high-contrast preference, text and the accent meet 4.5:1. Clip, power, modified and bypass states each carry a word or shape as well as colour. |
 
 **Gate** — Orca, keyboard, scaling, privacy and hardware performance reports link to the same release candidate revision or a documented equivalent build.
 

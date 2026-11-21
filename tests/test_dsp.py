@@ -4,6 +4,7 @@ import unittest
 import fixtures
 from dsp import RENDER, amplitude, db, render
 from sonix.meter import Meters, dbfs, text
+from sonix.response import response_db
 
 # The output ceiling as the processor holds it, in single precision.
 CEILING = struct.unpack("<f", struct.pack("<f", 0.98))[0]
@@ -119,6 +120,25 @@ class StereoBlockTest(unittest.TestCase):
                 self.assertAlmostEqual(dbfs(report["input_peak"][side]), fixtures.TONE_DB, delta=0.05)
                 self.assertAlmostEqual(dbfs(report["output_peak"][side]), fixtures.TONE_DB - 6, delta=0.05)
             self.assertEqual(text(-20.004), "-20.0 dBFS")
+
+    def test_drawn_response_matches_the_rendered_equalizer(self):
+        gains = (4, 1.9, 0, 0, -1.5, -1.5, 0, 1.5, 2.5, 1)
+        controls = [f"EQ{i}={g}" for i, g in enumerate(gains)]
+        between = (45, 90, 700, 3000, 11000)  # points between the band centres
+        for rate in fixtures.RATES:
+            left, right = fixtures.fixtures(rate)["band-steps"]
+            step = round(fixtures.BAND_SECONDS * rate)
+            out_l, _, _ = render(left, right, rate, *controls)
+            for band, hz in enumerate(fixtures.BANDS):
+                segment = slice(band * step + step // 2, (band + 1) * step - step // 8)
+                measured = db(amplitude(out_l[segment], hz, rate) / amplitude(left[segment], hz, rate))
+                self.assertAlmostEqual(response_db(gains, hz, rate), measured, delta=0.25, msg=(rate, hz))
+            for hz in between:
+                tone = fixtures.tone(hz, fixtures.TONE_DB, 0.5, rate)
+                out, _, _ = render(tone, tone, rate, *controls)
+                segment = slice(rate // 4, rate // 2 - rate // 20)
+                measured = db(amplitude(out[segment], hz, rate) / amplitude(tone[segment], hz, rate))
+                self.assertAlmostEqual(response_db(gains, hz, rate), measured, delta=0.25, msg=(rate, hz))
 
 
 class MeterLibraryTest(unittest.TestCase):

@@ -10,7 +10,7 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Gio, GLib, Gtk
 
 from .profiles import EFFECTS, FACTORY, FREQUENCIES, LABELS, LIMITS, preset_dir, read_preset, save_preset
-from .session import BUILD, Session, command, devices
+from .session import BUILD, Session, command, devices, recover
 
 class Studio(Gtk.ApplicationWindow):
     def __init__(self, application):
@@ -173,7 +173,10 @@ class Studio(Gtk.ApplicationWindow):
             if self.output.get_active_id() is None and outputs:
                 self.output.set_active(0)
             self.status.set_text("Off · select an output and enable playback." if outputs else "No stereo output found. Connect an output and refresh.")
-        self.job(lambda: (devices(), command("pactl", "get-default-sink")), found)
+        def scan():
+            recover()  # undo what a killed earlier run left behind
+            return devices(), command("pactl", "get-default-sink")
+        self.job(scan, found)
 
     def toggle(self, *_):
         if self.busy:

@@ -10,7 +10,7 @@ import threading
 import time
 
 from sonix.profiles import FLAT
-from sonix.session import FOLLOW, Session, command, devices
+from sonix.session import FOLLOW, Session, command, configured_default, devices, recover, state_file
 
 RATE = 48000
 RAW = ["--raw", "--format=float32le", "--channels=2", f"--rate={RATE}", "--latency-msec=20"]
@@ -344,6 +344,38 @@ def unrelated():
         player.stop()
 
 
+def stale():
+    spare = sink("spare", "Spare")
+    player = Player()
+    try:
+        command("pactl", "set-default-sink", "spare")
+        until(lambda: streams() == ["spare"])
+        worker = subprocess.Popen([sys.executable, "-c", WORKER, "flowing", "SIGKILL"],
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        try:
+            name = worker.stdout.readline().strip()
+            until(lambda: streams() == [name])
+            worker.kill()
+            worker.wait(timeout=4)
+        finally:
+            worker.stdin.close()
+            worker.stdout.close()
+        until(lambda: owned() == [])
+        assert configured_default() == name and state_file().exists()
+        assert recover() is True
+        until(lambda: default() == "spare" and configured_default() == "spare" and streams() == ["spare"])
+        assert not state_file().exists() and recover() is False
+        session = CopySession()
+        session.open("speakers", FLAT)
+        session.close()
+        until(lambda: owned() == [] and default() == "spare")
+        check("S03.05 after a killed engine the listener's output returns and a relaunch is clean")
+    finally:
+        command("pactl", "set-default-sink", "speakers")
+        player.stop()
+        unload(spare)
+
+
 WORKER = """
 import os, sys, time
 sys.path.insert(0, "tests")
@@ -408,6 +440,7 @@ def run():
     pinned()
     unrelated()
     lifetime()
+    stale()
 
 
 if __name__ == "__main__":

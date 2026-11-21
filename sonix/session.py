@@ -3,6 +3,7 @@ import ctypes
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import time
 from uuid import uuid4
@@ -34,6 +35,42 @@ def eligible(sinks):
 
 def devices():
     return eligible(json.loads(command("pactl", "-f", "json", "list", "sinks")))
+
+def state_file():
+    root = os.getenv("XDG_STATE_HOME") or Path.home() / ".local" / "state"
+    return Path(root) / "sonix-pro" / "route.json"
+
+def configured_default():
+    """Return the output the listener configured as default, even when it no longer exists."""
+    found = re.search(r"value:'(.*)' type:", command("pw-metadata", "-n", "default", "0",
+                                                      "default.configured.audio.sink"))
+    try:
+        return json.loads(found.group(1)).get("name", "") if found else ""
+    except ValueError:
+        return ""
+
+def recover():
+    """Undo what a SoniX.Pro route left behind when its process died without closing.
+
+    The route records its sink and the previous default while it holds the default.
+    If that sink is gone and the configured default still names it, the previous
+    default comes back. Returns True when it restored something.
+    """
+    path = state_file()
+    try:
+        state = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return False
+    owned, previous = state.get("sink", ""), state.get("previous", "")
+    present = json.loads(command("pactl", "-f", "json", "list", "sinks"))
+    if any(s["name"] == owned for s in present):
+        return False  # still running in another process
+    restored = False
+    if owned.startswith(PREFIX) and configured_default() == owned and previous in devices():
+        command("pactl", "set-default-sink", previous)
+        restored = True
+    path.unlink(missing_ok=True)
+    return restored
 
 FOLLOW, PIN = "follow", "pin"
 
@@ -104,6 +141,7 @@ class Session:
             raise ValueError("Unknown output policy.")
         if self.handle:
             raise RuntimeError("Playback is already enabled.")
+        recover()
         if target not in devices():
             raise RuntimeError("Selected output is unavailable.")
         self.previous = command("pactl", "get-default-sink")
@@ -147,9 +185,18 @@ class Session:
             self.checkpoint("default")
             if command("pactl", "get-default-sink") != self.name:
                 raise RuntimeError("The audio server did not accept SoniX.Pro as the default output.")
+            self.remember()
         except BaseException:
             self.close()
             raise
+
+    def remember(self):
+        """Record the owned sink and the default to restore if this process dies."""
+        path = state_file()
+        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        stage = path.with_suffix(".tmp")
+        stage.write_text(json.dumps({"sink": self.name, "previous": self.previous}))
+        os.replace(stage, path)
 
     def checkpoint(self, step):
         """Mark a completed activation step. Tests override this to inject failures."""
@@ -202,3 +249,8 @@ class Session:
                     command("pactl", "set-default-sink", self.previous)
             finally:
                 self.release()
+                try:
+                    if json.loads(state_file().read_text()).get("sink") == self.name:
+                        state_file().unlink()
+                except (OSError, ValueError):
+                    pass

@@ -48,7 +48,7 @@ The cloud container is Ubuntu 24.04 with PipeWire 1.0.5 (no filter-chain LV2) an
 
 | PR | Branch | Status | Purpose |
 |---|---|---|---|
-| (new) | `brand/logo` | open, draft | New SoniX.Pro logo: symmetric mark, lockups, brand sheet, app icon, README header |
+| #19 | `brand/logo` | open, draft | New SoniX.Pro logo: symmetric mark, lockups, brand sheet, app icon, README header |
 
 Merged: PRs #1–#18 (#16 added the research, plan v2.3 and this file; #17 recorded the approvals and build order; #18 made the docs lean and rewrote the README). `main` is the only long-lived branch.
 
@@ -141,7 +141,7 @@ Events: `merged`, `opened`, `verified-cloud`, `verified-hw`, `failed`, `blocked`
 2026-11-21T14:12Z | plan | PR #17 | merged | plan v2.4, PRD v1.1, research v1.2 with references, approvals and build order on main (6559e42) | owner
 2026-11-21T14:14Z | docs | PR #18 | opened | lean docs: ARCHITECTURE.md added with implementation guide for R15-R44; requirement tables moved to PRD; competitor audit moved to research; plan v3.0; README rewritten for every role with real console screenshots and GIF; CONTRIBUTING rewritten | TTox.Tech
 2026-11-21T14:14Z | docs | PR #18 | merged | lean docs and role-based README on main (de64532) | owner
-2026-11-21T14:25Z | brand | brand/logo | opened | logo redrawn from the owner's concept as exact symmetric vectors; app icon, lockups, brand sheet and README header updated | TTox.Tech
+2026-11-21T14:25Z | brand | PR #19 | opened | logo redrawn from the owner's concept as exact symmetric vectors; app icon, lockups, brand sheet and README header updated | TTox.Tech
 ```
 
 **Prepared by TTox.Tech** · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)

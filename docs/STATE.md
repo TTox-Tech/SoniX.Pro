@@ -47,7 +47,7 @@ The cloud container is Ubuntu 24.04 with PipeWire 1.0.5 (no filter-chain LV2) an
 
 | PR | Branch | Status | Purpose |
 |---|---|---|---|
-| (this PR) | `docs/feature-research-statefile` | open, draft | Feature research, proposed R25–R44 and Phase G, and this state file |
+| #16 | `docs/feature-research-statefile` | open, draft | Feature research, proposed R25–R44 and Phase G, and this state file |
 
 Merged and deleted: PRs #1–#15. `main` is the only long-lived branch.
 
@@ -119,8 +119,8 @@ Events: `merged`, `opened`, `verified-cloud`, `verified-hw`, `failed`, `blocked`
 2026-11-21T11:16Z | S06 | PR #14 | merged | S06.01-S06.09: preset format 2, atomic saves, export/import, per-output bindings, v1 upgrade, launcher, uninstall, PKGBUILD | TTox.Tech
 2026-11-21T11:16Z | S06 | S06.10 | blocked | waiting on owner CachyOS run: make check, make arch, pacman -U, menu launch, wired/USB/BT, upgrade, uninstall | owner
 2026-11-21T11:28Z | S03 | PR #15 | merged | S03.07 volume check waits for a new output's levels to settle; failure seen on owner CachyOS with WP 0.5 | TTox.Tech
-2026-11-21T12:05Z | plan | this PR | proposed | plan v2.3: research of 32 ideas, proposed R25-R44 and Phase G (S17-S24); none approved | TTox.Tech
-2026-11-21T12:05Z | process | this PR | opened | docs/STATE.md and AGENTS.md added; updating STATE.md is now part of every sprint review and gate | TTox.Tech
+2026-11-21T12:05Z | plan | PR #16 | proposed | plan v2.3: research of 32 ideas, proposed R25-R44 and Phase G (S17-S24); none approved | TTox.Tech
+2026-11-21T12:05Z | process | PR #16 | opened | docs/STATE.md and AGENTS.md added; updating STATE.md is now part of every sprint review and gate | TTox.Tech
 ```
 
 **Prepared by TTox.Tech** · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)

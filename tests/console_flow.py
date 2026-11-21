@@ -7,6 +7,7 @@ import os
 import re
 import sys
 import tempfile
+import threading
 import time
 from types import SimpleNamespace
 
@@ -52,6 +53,7 @@ class Audio:
     def __init__(self):
         self.server, self.default_output, self.state, self.calls = True, "alsa_output.hdmi", "active", []
         self.refuse = None  # an error the next open raises while the server is up
+        self.default_threads = []  # True for each default-output lookup made on the UI thread
         outer = self
 
         class Session:
@@ -87,6 +89,7 @@ class Audio:
 
     def default(self):
         self.need()
+        self.default_threads.append(threading.current_thread() is threading.main_thread())
         return self.default_output
 
     def recover(self):
@@ -373,12 +376,15 @@ def run():
     until(lambda: not ui.active and not ui.busy)
     ui.follow.set_active(True)
     audio.default_output = "alsa_output.analog"
+    audio.default_threads.clear()
     ui.power.emit("clicked")
     until(lambda: ui.active and not ui.busy)
     check("S05.04 follow opens on the system's default output",
           audio.calls[-1] == ("open", "alsa_output.analog", FOLLOW)
           and ui.output.get_active_id() == "alsa_output.analog"
           and ui.status_policy.get_text() == "Follow default output")
+    check("S05.04 follow asks for the default output off the UI thread",
+          audio.default_threads and not any(audio.default_threads))
 
     # S05.09 — quit releases the session
     ui.close()

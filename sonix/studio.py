@@ -613,16 +613,19 @@ class Studio(Gtk.ApplicationWindow):
         self.wanted = starting
         self.show_status("Connecting the stereo route…" if starting else "Restoring direct playback…")
         policy = self.policy()
-        target = self.audio.default() if starting and policy == FOLLOW and not self.offline else self.target()
-        values, revision = self.values.copy(), self.revision
+        follow = starting and policy == FOLLOW and not self.offline
+        chosen, values, revision = self.target(), self.values.copy(), self.revision
 
         def work():
+            # Asking the system for its default output can block, so it runs here, off the UI thread.
+            target = self.audio.default() if follow else chosen
             if starting:
                 self.session.open(target, values, policy)
             else:
                 self.session.close()
+            return target
 
-        def done(_):
+        def done(target):
             self.active, self.waiting, self.offline = starting, False, False
             self.bypass.set_active(False)
             self.applied = revision

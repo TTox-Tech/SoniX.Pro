@@ -418,6 +418,36 @@ def restart():
         session.close()
 
 
+def levels():
+    """Return {sink: (volume percents, muted)} for the physical outputs."""
+    return {s["name"]: (tuple(v["value_percent"] for v in s["volume"].values()), s["mute"])
+            for s in json.loads(command("pactl", "-f", "json", "list", "sinks"))
+            if not s["name"].startswith("sonix_pro_")}
+
+
+def volumes():
+    quiet = sink("quiet", "Quiet")
+    session = CopySession()
+    try:
+        command("pactl", "set-sink-volume", "speakers", "70%")
+        command("pactl", "set-sink-volume", "quiet", "10%")
+        command("pactl", "set-sink-mute", "quiet", "1")
+        expected = levels()
+        assert expected["speakers"] == (("70%", "70%"), False) and expected["quiet"] == (("10%", "10%"), True)
+        session.open("speakers", FLAT, FOLLOW)
+        for turn in range(20):
+            chosen = "quiet" if turn % 2 == 0 else "speakers"
+            command("pactl", "set-default-sink", chosen)
+            assert session.reconcile() == "moved" and session.target == chosen
+            assert levels() == expected, (turn, levels())
+        check("S03.07 twenty output switches keep each output's volume and mute exactly as set")
+    finally:
+        session.close()
+        command("pactl", "set-default-sink", "speakers")
+        command("pactl", "set-sink-volume", "speakers", "100%")
+        unload(quiet)
+
+
 WORKER = """
 import os, sys, time
 sys.path.insert(0, "tests")
@@ -481,6 +511,7 @@ def run():
     follow()
     pinned()
     unrelated()
+    volumes()
     lifetime()
     stale()
     restart()

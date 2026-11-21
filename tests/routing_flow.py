@@ -181,6 +181,24 @@ def new_streams():
         if late:
             late.stop()
 
+def moving_streams():
+    spare = sink("spare", "Spare")
+    playing = Player()
+    # PipeWire-Pulse treats a stream addressed to the default output by name as
+    # default-following, so the pinned stream names a non-default output.
+    pinned = Player("spare")
+    session = CopySession()
+    try:
+        until(lambda: sorted(streams()) == ["spare", "speakers"])
+        session.open("speakers", FLAT)
+        until(lambda: sorted(streams()) == sorted([session.name, "spare"]))
+        check("S02.05 a playing default stream moves to the route; a pinned stream keeps its output")
+    finally:
+        session.close()
+        playing.stop()
+        pinned.stop()
+        unload(spare)
+
 WORKER = """
 import os, sys, time
 sys.path.insert(0, "tests")
@@ -238,6 +256,7 @@ def run():
     endpoints()
     channels()
     new_streams()
+    moving_streams()
     lifetime()
 
 

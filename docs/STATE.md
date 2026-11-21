@@ -1,6 +1,6 @@
 # SoniX.Pro | Project state
 
-**Updated** 2026-11-21T17:20Z · **main at** `f1a151e` · **Maintainer** TTox.Tech · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)
+**Updated** 2026-11-21T17:30Z · **main at** `66f4fc1` · **Maintainer** TTox.Tech · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)
 
 This file is the single source of truth for *where the work stands*. Any person or coding agent, using any tool, should read it before starting and update it in the same PR as their change. The [development plan](DEVELOPMENT-PLAN.md) says *what* to build and in what order. The [PRD](PRD.md) is the product contract. This file says *what is done, what is verified, where, and what is waiting*. When this file and the plan disagree about status, this file wins. When they disagree about scope, the plan wins.
 
@@ -48,9 +48,9 @@ The cloud container is Ubuntu 24.04 with PipeWire 1.0.5 (no filter-chain LV2) an
 
 | PR | Branch | Status | Purpose |
 |---|---|---|---|
-| — | `refactor/lean-audit` | open, draft | Lean-code review: reuse existing helpers, remove dead code, no behaviour change; findings in [CODEBASE-AUDIT.md §9](CODEBASE-AUDIT.md#9-lean-code-review-of-the-sonixpro-source-21-november-2026) |
+| #22 | `refactor/lean-audit` | open | Lean-code review: reuse existing helpers, remove dead code, no behaviour change; findings in [CODEBASE-AUDIT.md §9](CODEBASE-AUDIT.md#9-lean-code-review-of-the-sonixpro-source-21-november-2026) |
 
-Merged: PRs #1–#20 (#20 the DAW vision research; #19 the new logo; #16 added the research, plan v2.3 and this file; #17 recorded the approvals and build order; #18 made the docs lean and rewrote the README). `main` is the only long-lived branch.
+Merged: PRs #1–#21 (#21 the studio design v3.1; #20 the DAW vision research; #19 the new logo; #16 added the research, plan v2.3 and this file; #17 recorded the approvals and build order; #18 made the docs lean and rewrote the README). `main` is the only long-lived branch.
 
 ## Pending human checks
 
@@ -144,9 +144,13 @@ Events: `merged`, `opened`, `verified-cloud`, `verified-hw`, `failed`, `blocked`
 2026-11-21T14:14Z | docs | PR #18 | opened | lean docs: ARCHITECTURE.md added with implementation guide for R15-R44; requirement tables moved to PRD; competitor audit moved to research; plan v3.0; README rewritten for every role with real console screenshots and GIF; CONTRIBUTING rewritten | TTox.Tech
 2026-11-21T14:14Z | docs | PR #18 | merged | lean docs and role-based README on main (de64532) | owner
 2026-11-21T14:25Z | brand | PR #19 | opened | logo redrawn from the owner's concept as exact symmetric vectors; app icon, lockups, brand sheet and README header updated | TTox.Tech
+2026-11-21T14:28Z | brand | PR #19 | merged | new logo on main (426f386); recorded late | owner
 2026-11-21T15:40Z | research | PR #20 | proposed | DAW vision research (docs/research/DAW-VISION.md) and Phase H PROPOSAL in the plan: hybrid native + browser DAW on the MIT engine, starts only after S10; not approved | TTox.Tech
+2026-11-21T15:55Z | design | PR #21 | opened | studio design v3.0: every approved requirement placed on Sound and Routing, three disclosure tiers, Advanced rack, plan tags, states, keyboard map, a11y and tokens; design only | TTox.Tech
 2026-11-21T16:05Z | research | PR #20 | merged | DAW vision research on main (f1a151e); Phase H stays a proposal | owner
+2026-11-21T16:45Z | design | PR #21 | updated | studio design v3.1: owner asked what looked AI-ish; one faceplate, neutral chrome with one signal colour, machined knobs, LED meters, live analyser, drag-on-curve and band listen, patchbay routing; design only | TTox.Tech
 2026-11-21T17:20Z | code | refactor/lean-audit | opened | lean-code review, no behaviour change: shared atomic write and preset path, snap and meter label helpers, dead code and unused styles removed, Readout rejects inf; cloud make check identical to main (49 unit, processor-test, 99 console/install/routing checks); studio-session needs the rig | TTox.Tech
+2026-11-21T17:23Z | design | PR #21 | merged | studio design v3.1 on main (66f4fc1); GUI rows from S07 on follow it | owner
 ```
 
 **Prepared by TTox.Tech** · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)

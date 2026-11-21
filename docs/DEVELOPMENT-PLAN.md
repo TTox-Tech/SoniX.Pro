@@ -457,6 +457,21 @@ Project-Website: https://www.ttox.tech
 
 **Gate** — Each investigation row records a dated build, hold or drop decision in STATE.md.
 
+## Phase H · Open-source DAW *(PROPOSAL, not approved)*
+
+> **PROPOSAL.** Nothing in this section is approved or scheduled. It does not change the approved build order. It may only start after S10 (Linux v1) passes its gate and the owner approves it. Research, options and sources: [DAW vision research](research/DAW-VISION.md).
+
+**Idea.** Grow the MIT C++ engine into a free, open-source DAW with two hosts that share one engine and one project file: the native Linux app (low latency, real interfaces, CLAP/LV2) and a browser build (engine compiled to WebAssembly in an AudioWorklet, WebCLAP and WAM plugins). Position: measured stock-device quality and a learnable workflow, not feature parity with commercial DAWs.
+
+| Phase | Scope | Exit gate |
+|---|---|---|
+| D0 · Spikes | `processor.cpp` in WASM SIMD inside an AudioWorklet; host one WebCLAP plugin natively and in the browser; 32-track timeline and piano-roll prototype | WASM ≤ 2× native CPU; 10 min with zero xruns on Chrome and Firefox (Linux, Windows) at 48 kHz; native vs WASM null ≤ −120 dB; UI at 60 fps |
+| D1 · Engine core | Graph with delay compensation, transport, tempo map, automation, MIDI, sample streaming, DAWproject read/write, offline bounce | PDC null test; 64 tracks at 128 frames on the reference rig; DAWproject round-trip with a Bitwig export |
+| D2 · Producer MVP | Arrange and Mix scenes, piano roll, drum sampler, one synth, warped audio tracks, sends/buses/sidechain, SoniX devices, stem and LUFS export, learn mode, guided templates | 10 outside producers finish a track; ≥ 99 % crash-free sessions; export loudness within ±0.1 LU of the meter |
+| D3 · Public beta | Sharing over WebRTC, WAM hosting, clip launcher, comping, pitch correction, on-device stem separation | Targets in the research note §7.5 |
+
+**Kill rule.** If DAW work delays Linux v1, the DAW pauses. If D0 fails its gate, the fallback is an MIT effects pack (CLAP, LV2, WebCLAP) that other hosts can load.
+
 ## Delivery evidence
 
 For each hardware run, record revision, package checksum, exact image/session, audio server and manager versions, device/connection, graph rate/quantum, actions, expected/observed outcome, and raw measurement location. Use synthetic or redistributable fixtures for publishable evidence. Keep personal audio and local machine identifiers out of release attachments.

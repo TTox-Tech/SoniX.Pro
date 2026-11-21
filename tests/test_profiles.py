@@ -161,3 +161,19 @@ class ImportTest(unittest.TestCase):
                 with self.subTest(case), self.assertRaises(ValueError):
                     import_preset(path)
             self.assertEqual({p.name: p.read_bytes() for p in preset_dir().iterdir()}, before)
+
+
+class OutputBindingTest(unittest.TestCase):
+    """S06.06: the preset chosen for an output is kept by its node name across restarts."""
+
+    def test_bindings_survive_a_restart_and_damage(self):
+        from sonix.profiles import bind_output, output_presets, outputs_file
+        with TemporaryDirectory() as root, patch.dict(os.environ, XDG_CONFIG_HOME=root):
+            self.assertEqual(output_presets(), {})
+            bind_output("alsa_output.usb-dac.analog-stereo", "Warm")
+            bind_output("bluez_output.AA_BB.1", "Speech")
+            bind_output("alsa_output.usb-dac.analog-stereo", "Cinema")
+            self.assertEqual(output_presets(), {"alsa_output.usb-dac.analog-stereo": "Cinema",
+                                                "bluez_output.AA_BB.1": "Speech"})
+            outputs_file().write_text("{broken")
+            self.assertEqual(output_presets(), {})  # a damaged file is ignored, not fatal

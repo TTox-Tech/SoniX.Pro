@@ -13,7 +13,8 @@ from gi.repository import Gdk, Gio, GLib, Gtk
 
 from .meter import FLOOR, Meters, text
 from .probe import server_info
-from .profiles import (EFFECTS, FACTORY, FREQUENCIES, LIMITS, PresetExists, export_preset, import_preset, preset_dir,
+from .profiles import (EFFECTS, FACTORY, FREQUENCIES, LIMITS, PresetExists, bind_output, export_preset, import_preset,
+                       output_presets, preset_dir,
                        read_preset, save_preset)
 from .session import BUILD, FOLLOW, PIN, Session, command, devices, recover
 from .theme import Theme
@@ -475,7 +476,25 @@ class Studio(Gtk.ApplicationWindow):
 
     def output_changed(self):
         self.output.mark_pinned(None if self.policy() == FOLLOW else self.target())
+        self.recall_preset()
         self.show_status()
+
+    def recall_preset(self):
+        """Load the preset last chosen for the selected output, unless there are unsaved edits."""
+        output = self.target()
+        name = output_presets().get(output) if output else None
+        if (not name or name == self.presets.get_active_id() or self.presets.edited.get_visible()
+                or (name not in FACTORY and not (preset_dir() / (name + ".json")).exists())):
+            return
+        self.presets.set_active_id(name)
+
+    def remember_preset(self, name):
+        output = self.target() if hasattr(self, "output") else None
+        if output:
+            try:
+                bind_output(output, name)
+            except OSError as error:
+                self.show_status(f"Could not remember the preset for this output · {error}")
 
     def show_status(self, message=None):
         """Show the engine state in the status line: word, output, format and policy."""
@@ -747,6 +766,7 @@ class Studio(Gtk.ApplicationWindow):
             adjustment.set_value(values[key])
         self.loading = False
         self.presets.edited.set_visible(False)
+        self.remember_preset(name)
         self.edited()
 
     def save_dialog(self, *_):

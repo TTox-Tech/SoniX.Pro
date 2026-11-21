@@ -15,7 +15,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 os.environ.setdefault("XDG_CONFIG_HOME", tempfile.mkdtemp())
-from sonix.profiles import LIMITS, preset_dir, read_preset  # noqa: E402
+from sonix.profiles import FACTORY, LIMITS, preset_dir, read_preset  # noqa: E402
 from sonix.session import FOLLOW, PIN  # noqa: E402
 from sonix.studio import IDLE_METER_MS, NARROW, GLib, Gtk, Studio  # noqa: E402
 from gi.repository import Gdk  # noqa: E402
@@ -463,6 +463,31 @@ def run():
           and ui.status_policy.get_text() == "Follow default output")
     check("S05.04 follow asks for the default output off the UI thread",
           audio.default_threads and not any(audio.default_threads))
+
+    # S06.06 — each output recalls its own preset, by its stable name, in any listing order
+    ui.power.emit("clicked")
+    until(lambda: not ui.active and not ui.busy)
+    ui.pin.set_active(True)
+    ui.output.set_active_id("alsa_output.usb-a")
+    ui.presets.set_active_id("Warm")
+    ui.output.set_active_id("alsa_output.usb-b")
+    ui.presets.set_active_id("Console test")
+    ui.output.set_active_id("alsa_output.usb-a")
+    check("S06.06 returning to an output recalls its preset", ui.presets.get_active_id() == "Warm"
+          and ui.values["Bass"] == FACTORY["Warm"]["Bass"])
+    ui.output.set_items(dict(reversed(list(OUTPUTS.items()))), "alsa_output.usb-b")
+    check("S06.06 the binding follows the output's name after the outputs are listed in another order",
+          ui.presets.get_active_id() == "Console test")
+    stored = json.loads((preset_dir().parent / "outputs.json").read_text())["presets"]
+    check("S06.06 bindings are stored by output name for the next start, apart from the presets",
+          stored["alsa_output.usb-a"] == "Warm" and stored["alsa_output.usb-b"] == "Console test"
+          and "usb" not in exported.read_text())
+    ui.sliders["EQ3"].set_value(5)
+    ui.output.set_active_id("alsa_output.usb-a")
+    check("S06.06 unsaved edits are kept when the output changes", ui.sliders["EQ3"].get_value() == 5
+          and ui.presets.get_active_id() == "Console test")
+    ui.power.emit("clicked")
+    until(lambda: ui.active and not ui.busy)
 
     # S05.09 — quit releases the session
     ui.close()

@@ -186,3 +186,29 @@ def import_preset(path):
         except PresetExists:
             continue  # saved by someone else meanwhile; try the next number
     raise ValueError("Too many presets share that name.")
+
+
+def outputs_file():
+    return preset_dir().parent / "outputs.json"
+
+
+def output_presets():
+    """The preset last chosen for each output, keyed by the output's stable PipeWire node name.
+
+    The node name stays the same across restarts and however the outputs are listed."""
+    try:
+        data = json.loads(outputs_file().read_text())
+    except (OSError, ValueError):
+        return {}
+    presets = data.get("presets") if isinstance(data, dict) else None
+    if not isinstance(presets, dict):
+        return {}
+    return {output: name for output, name in presets.items() if isinstance(output, str) and isinstance(name, str)}
+
+
+def bind_output(output, preset):
+    """Remember `preset` for `output`. This lives apart from the presets, so exports never carry it."""
+    presets = output_presets()
+    if presets.get(output) != preset:
+        presets[output] = preset
+        write_atomically(outputs_file(), {"version": 1, "presets": presets}, replace=True)

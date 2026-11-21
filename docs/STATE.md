@@ -1,6 +1,6 @@
 # SoniX.Pro | Project state
 
-**Updated** 2026-11-21T14:12Z · **main at** `6559e42` · **Maintainer** TTox.Tech · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)
+**Updated** 2026-11-21T14:25Z · **main at** `de64532` · **Maintainer** TTox.Tech · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)
 
 This file is the single source of truth for *where the work stands*. Any person or coding agent, using any tool, should read it before starting and update it in the same PR as their change. The [development plan](DEVELOPMENT-PLAN.md) says *what* to build and in what order. The [PRD](PRD.md) is the product contract. This file says *what is done, what is verified, where, and what is waiting*. When this file and the plan disagree about status, this file wins. When they disagree about scope, the plan wins.
 
@@ -48,9 +48,9 @@ The cloud container is Ubuntu 24.04 with PipeWire 1.0.5 (no filter-chain LV2) an
 
 | PR | Branch | Status | Purpose |
 |---|---|---|---|
-| #18 | `docs/lean-readme` | open, draft | Lean docs, ARCHITECTURE.md implementation guide, README for every role |
+| (new) | `brand/logo` | open, draft | New SoniX.Pro logo: symmetric mark, lockups, brand sheet, app icon, README header |
 
-Merged: PRs #1–#17 (#16 added the research, plan v2.3 and this file; #17 recorded the approvals and build order). `main` is the only long-lived branch.
+Merged: PRs #1–#18 (#16 added the research, plan v2.3 and this file; #17 recorded the approvals and build order; #18 made the docs lean and rewrote the README). `main` is the only long-lived branch.
 
 ## Pending human checks
 
@@ -60,7 +60,7 @@ Merged: PRs #1–#17 (#16 added the research, plan v2.3 and this file; #17 recor
 | 2026-11-21 | Owner | S05 gate: listener journey on a real desktop, first-time icon test | S05 → done |
 | 2026-11-20 | Owner | S01.02, S01.04 on the CachyOS rig; S01.05 on a Qubes AppVM | S01.06 decision |
 | 2026-11-21 | Owner | Physical S03 rows (USB unplug, monitor sleep, suspend/resume) | S03 → done |
-| 2026-11-21 | Owner | Provide the newest logo (device offline, so it could not be fetched); README uses the app icon until then | README and app branding |
+| 2026-11-21 | Owner | Check the redrawn logo against the concept (`docs/images/logo-sheet.svg`) and approve or list changes | Brand PR |
 | 2026-11-21 | Owner | `CONTRIBUTING.md` was rewritten in PR #18; merge any local edits on top of it | Docs refresh |
 
 ## Decisions
@@ -80,7 +80,7 @@ Merged: PRs #1–#17 (#16 added the research, plan v2.3 and this file; #17 recor
 | 2026-11-21 | Keep the current split: C++ real-time engine, Python GTK UI. No full C++ rewrite; build what is planned. | Owner |
 | 2026-11-21 | Reference rig for gates: ATH-M50x + Behringer UMC22 on CachyOS. | Owner |
 | 2026-11-21 | Lean docs: one home per topic (PRD = requirements, plan = schedule, ARCHITECTURE = how, STATE = status, research = why and sources). README is the product overview for every role. | Owner |
-| 2026-11-21 | Use the newest SoniX logo from the owner's local repo everywhere. | Owner |
+| 2026-11-21 | Logo: graphite tile #101214 with the ice-blue #62D6EE resonance mark, exactly symmetric; wordmark in Plus Jakarta Sans ExtraBold (OFL), outlined. Used for the app icon and README. | Owner |
 
 ## Conventions
 
@@ -140,6 +140,8 @@ Events: `merged`, `opened`, `verified-cloud`, `verified-hw`, `failed`, `blocked`
 2026-11-21T14:05Z | rig | none | decision | ATH-M50x + Behringer UMC22 on CachyOS is the reference rig for gate approval | owner
 2026-11-21T14:12Z | plan | PR #17 | merged | plan v2.4, PRD v1.1, research v1.2 with references, approvals and build order on main (6559e42) | owner
 2026-11-21T14:14Z | docs | PR #18 | opened | lean docs: ARCHITECTURE.md added with implementation guide for R15-R44; requirement tables moved to PRD; competitor audit moved to research; plan v3.0; README rewritten for every role with real console screenshots and GIF; CONTRIBUTING rewritten | TTox.Tech
+2026-11-21T14:14Z | docs | PR #18 | merged | lean docs and role-based README on main (de64532) | owner
+2026-11-21T14:25Z | brand | brand/logo | opened | logo redrawn from the owner's concept as exact symmetric vectors; app icon, lockups, brand sheet and README header updated | TTox.Tech
 ```
 
 **Prepared by TTox.Tech** · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)

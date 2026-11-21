@@ -1,8 +1,9 @@
 <div align="center">
 
-<img src="desktop/tech.ttox.SoniXPro.svg" alt="SoniX.Pro logo" width="128" height="128">
-
-# SoniX.Pro
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-lockup-dark.svg">
+  <img src="docs/images/logo-lockup-light.svg" alt="SoniX.Pro" width="420">
+</picture>
 
 **A studio-grade playback enhancer for Linux desktops.**<br>
 Shape what you hear, choose exactly where it plays, and prove every change with a number.
@@ -337,6 +338,18 @@ SoniX.Pro/
 ## ✦ Licence and contact
 
 SoniX.Pro is original work under the [MIT licence](LICENSE). It contains no FxSound code, presets or assets.
+
+### Brand
+
+<img src="docs/images/logo-sheet.svg" alt="SoniX.Pro brand sheet: graphite tile with the ice-blue resonance mark, wordmark and colours" width="720">
+
+| Asset | Use |
+|---|---|
+| [logo-mark.svg](docs/images/logo-mark.svg) | App icon and avatar; the same file ships as [desktop/tech.ttox.SoniXPro.svg](desktop/tech.ttox.SoniXPro.svg) |
+| [logo-lockup-dark.svg](docs/images/logo-lockup-dark.svg) · [logo-lockup-light.svg](docs/images/logo-lockup-light.svg) | Mark with wordmark, for dark and light backgrounds |
+| [logo-sheet.svg](docs/images/logo-sheet.svg) | Brand sheet with the colours |
+
+Colours are Graphite `#101214` and Ice blue `#62D6EE`. The mark is exactly symmetric on both axes: one half is drawn and the rest is mirrored. The wordmark is outlined from Plus Jakarta Sans ExtraBold (SIL Open Font Licence 1.1), so no font is needed to display it.
 
 <div align="center">
 

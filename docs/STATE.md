@@ -1,6 +1,6 @@
 # SoniX.Pro | Project state
 
-**Updated** 2026-11-21T12:39Z · **main at** `b26ccad` · **Maintainer** TTox.Tech · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)
+**Updated** 2026-11-21T12:39Z · **main at** `48feb1c` · **Maintainer** TTox.Tech · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)
 
 This file is the single source of truth for *where the work stands*. Any person or coding agent, using any tool, should read it before starting and update it in the same PR as their change. The [development plan](DEVELOPMENT-PLAN.md) says *what* to build and in what order. The [PRD](PRD.md) is the product contract. This file says *what is done, what is verified, where, and what is waiting*. When this file and the plan disagree about status, this file wins. When they disagree about scope, the plan wins.
 
@@ -130,7 +130,7 @@ Events: `merged`, `opened`, `verified-cloud`, `verified-hw`, `failed`, `blocked`
 2026-11-21T12:02Z | plan | R25 | decision | linear-phase EQ is an opt-in music mode with a latency exception | owner
 2026-11-21T12:02Z | plan | R20 S15.05 | decision | widest headphone coverage: user AutoEQ file plus OPRA list (CC BY-SA 4.0); AutoEq results not bundled | owner
 2026-11-21T12:03Z | plan | PR #16 | merged | feature research, plan v2.3, STATE.md and AGENTS.md on main (48feb1c) | owner
-2026-11-21T12:20Z | plan | PR #17 | opened | plan v2.4 and PRD v1.1 record the approvals; approved build order S06.10 S07 S14 S17 S18 S13 S16 S08 S09 S10 S11 S12 S15 S19-S24 | TTox.Tech
+2026-11-21T12:05Z | plan | PR #17 | opened | plan v2.4 and PRD v1.1 record the approvals; approved build order S06.10 S07 S14 S17 S18 S13 S16 S08 S09 S10 S11 S12 S15 S19-S24 | TTox.Tech
 2026-11-21T12:36Z | architecture | none | decision | keep C++ engine plus Python GTK UI; no C++ rewrite; build what is planned | owner
 2026-11-21T12:39Z | research | PR #17 | note | research note v1.2: references section with 23 sources read and checked, 9 cited from background; KEMAR, SADIE II, PipeWire dither and patent expiry now confirmed | TTox.Tech
 ```

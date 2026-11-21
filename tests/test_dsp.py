@@ -2,7 +2,7 @@ import struct
 import unittest
 
 import fixtures
-from dsp import RENDER, amplitude, db, render
+from dsp import RENDER, amplitude, db, distortion, render
 from sonix.meter import Meters, dbfs, text
 from sonix.response import response_db
 
@@ -22,8 +22,11 @@ class StereoBlockTest(unittest.TestCase):
             for name in ("impulse", "channel-id"):
                 left, right = fixtures.fixtures(rate)[name]
                 left, right = [fixtures.quantize(x) for x in left], [fixtures.quantize(x) for x in right]
-                out_l, out_r, _ = render(left, right, rate)
-                error = max(abs(a - b) for a, b in zip(out_l + out_r, left + right))
+                out_l, out_r, report = render(left, right, rate)
+                late = report["latency"]  # the limiter's look-ahead delays the enhanced path
+                self.assertLessEqual(late / rate, 0.002, rate)
+                error = max(abs(a - b) for a, b in zip(out_l[late:] + out_r[late:],
+                                                         left[:len(left) - late] + right[:len(right) - late]))
                 self.assertLess(error, 1e-6, (name, rate))
 
     def test_preamp_changes_a_tone_by_the_requested_gain(self):
@@ -74,6 +77,17 @@ class StereoBlockTest(unittest.TestCase):
             self.assertAlmostEqual(report["reduction_db"], expected, delta=0.3)
             _, _, quiet = render(left, right, rate)
             self.assertEqual(quiet["reduction_db"], 0)
+
+    def test_limiting_a_loud_tone_adds_almost_no_distortion(self):
+        # 12 dB over the ceiling. Bending each peak at the ceiling measured 4.4 % at 31 Hz,
+        # 1.5 % at 100 Hz and 0.17 % at 1 kHz; the look-ahead ramp keeps every band under 0.05 %.
+        for rate in fixtures.RATES:
+            for hz in (31, 100, 1000, 8000):
+                tone = fixtures.tone(hz, -6, 1.0, rate)
+                out, _, report = render(tone, tone, rate, "Master=18")
+                self.assertGreater(report["reduction_db"], 10.5, (rate, hz))  # sample peaks of 8 kHz fall short of the true peak
+                thd = distortion(out[rate // 2:rate // 2 + rate // 4], hz, rate)
+                self.assertLess(thd, 0.0005, (rate, hz, thd))
 
     def test_dry_bypass_returns_the_input_sample_for_sample(self):
         engaged = ("EQ5=12", "Master=-6", "Dynamics=10")  # limiter working before the switch

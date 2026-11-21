@@ -1,0 +1,126 @@
+# SoniX.Pro | Project state
+
+**Updated** 2026-11-21T12:05Z · **main at** `b26ccad` · **Maintainer** TTox.Tech · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)
+
+This file is the single source of truth for *where the work stands*. Any person or coding agent, using any tool, should read it before starting and update it in the same PR as their change. The [development plan](DEVELOPMENT-PLAN.md) says *what* to build and in what order. The [PRD](PRD.md) is the product contract. This file says *what is done, what is verified, where, and what is waiting*. When this file and the plan disagree about status, this file wins. When they disagree about scope, the plan wins.
+
+## Now
+
+- **Current sprint:** S06 (Phase B · CachyOS alpha). Rows S06.01–S06.09 are merged. **S06.10 is waiting on the owner's CachyOS qualification run.**
+- **Next sprint:** S07 starts after the S06 gate passes. The build order is bottom to top, S01 → S12, and each gate must pass before the next sprint starts.
+- **Blocked on a human:** see *Pending human checks*.
+- **Open PRs:** see *Branches and PRs*.
+
+## Sprint status
+
+Status values: `done` (merged and its gate evidence recorded), `merged` (code on main, gate evidence still missing), `open` (PR not merged), `planned`, `proposed` (needs owner approval), `blocked`.
+
+| Sprint | Status | Evidence | Still open |
+|---|---|---|---|
+| S01 · Reference and backend | merged | PR #5: S01.01 fixtures, S01.03 `sonix probe`, S01.07 legacy mode retired | S01.02, S01.04 (wired latency baseline) need the CachyOS rig. S01.05 needs a Qubes AppVM. S01.06 architecture decision waits on those results. |
+| S02 · Routing | done | PR #8. Cloud: `tests/routing-session.sh` with the builtin copy filter. Hardware: owner's CachyOS `make check` passed on main (PipeWire 1.6.11, WirePlumber 0.5). | — |
+| S03 · Recovery | merged | PR #9, PR #15 (volume-switch settle fix). Cloud routing session passes. Owner's CachyOS `make check` passed. | Physical rows not yet evidenced on a rig: S03.02/S03.03 (real USB unplug and replug), S03.04 (monitor sleep/wake), S03.06 (service restart mid-stream on hardware), S03.08 (ten real suspend/resume cycles). |
+| S04 · DSP | done | PR #10, PR #12 (look-ahead limiter: 1.5 ms, 20 ms hold, 90 ms release, 71 frames at 48 kHz). Owner's CachyOS `make check` passed, including S04.08 live vs offline. | Gate items: added wired latency vs the S01.04 baseline (baseline not measured yet); xrun count during a live EQ sweep. |
+| S05 · Desktop console | merged | PR #11 (58 console checks on broadway, cloud). Owner's CachyOS `make check` passed all rows. | Gate: listener journey on a real desktop while video plays, and the first-time-listener icon test. |
+| S06 · Presets and alpha package | merged | PR #14: preset format 2, atomic saves, export/import, per-output bindings, v1 upgrade with backup, launcher, `make uninstall`, `tests/install-check.sh`, `packaging/arch/PKGBUILD`, `make arch`. | **S06.10**: owner's CachyOS run on main: `make check`, `make arch`, `pacman -U`, menu launch, wired/USB/Bluetooth playback, upgrade, uninstall. |
+| S07–S12 | planned | — | Starts after S06 passes, in order. |
+| S13–S16 (Phase F) | proposed | R15–R24 | Owner approval and PRD entries. |
+| S17–S24 (Phase G) | proposed | R25–R44, [feature research](research/FEATURE-RESEARCH.md) | Owner approval and PRD entries. |
+
+## Verification: cloud versus hardware
+
+The cloud container is Ubuntu 24.04 with PipeWire 1.0.5 (no filter-chain LV2) and WirePlumber 0.4. `tests/studio-session.sh` cannot pass there. Use `/usr/bin/python3.12` for GTK. The owner's reference rig is CachyOS with PipeWire 1.6.11 and WirePlumber 0.5.
+
+| Check | Cloud | Owner's CachyOS rig |
+|---|---|---|
+| Unit tests (`tests/test_*.py`, `processor-test`) | pass | pass |
+| `tests/console-session.sh` (58 checks) | pass | pass |
+| `tests/install-check.sh` | pass | pass |
+| `tests/routing-session.sh` | pass | pass |
+| `tests/studio-session.sh` (live vs offline) | cannot run | pass |
+| Physical unplug, suspend/resume, Bluetooth | cannot run | not yet recorded |
+| Wired latency baseline (S01.04) | cannot run | not yet recorded |
+| Arch package install (S06.10) | cannot run | pending |
+| Qubes AppVM (S01.05, S10) | cannot run | no image yet |
+
+## Branches and PRs
+
+| PR | Branch | Status | Purpose |
+|---|---|---|---|
+| #16 | `docs/feature-research-statefile` | open, draft | Feature research, proposed R25–R44 and Phase G, and this state file |
+
+Merged and deleted: PRs #1–#15. `main` is the only long-lived branch.
+
+## Pending human checks
+
+| Since | Who | Check | Unblocks |
+|---|---|---|---|
+| 2026-11-21 | Owner | CachyOS S06.10 run on main: `make check`, `make arch`, `pacman -U`, menu launch, wired/USB/BT playback, upgrade, uninstall | S06 gate, then S07 |
+| 2026-11-21 | Owner | S05 gate: listener journey on a real desktop, first-time icon test | S05 → done |
+| 2026-11-20 | Owner | S01.02, S01.04 on the CachyOS rig; S01.05 on a Qubes AppVM | S01.06 decision |
+| 2026-11-21 | Owner | Physical S03 rows (USB unplug, monitor sleep, suspend/resume) | S03 → done |
+| 2026-11-21 | Owner | Approve or reject proposals R15–R24 and R25–R44 | Phase F and G scheduling |
+| 2026-11-21 | Owner | `CONTRIBUTING.md` is stale; the owner has local edits | Docs refresh |
+
+## Decisions
+
+| Date | Decision | By |
+|---|---|---|
+| 2026-11-20 | Build bottom to top, S01 → S12; each gate passes before the next sprint. | Owner |
+| 2026-11-20 | R15–R24 and Phase F are proposals until approved. | Owner |
+| 2026-11-21 | GTK 4 is the implemented UI toolkit (PRD proposed Qt 6); confirm at S01.06. | Recorded |
+| 2026-11-21 | Studio console design: no separate Effects/Equalizer tabs; vertical faders; Sound and Routing scenes. | Owner |
+| 2026-11-21 | Look-ahead limiter approved and merged (PR #12). | Owner |
+| 2026-11-21 | No commit, PR, branch, file or text may name an AI tool or vendor. No co-author or session-link trailers. | Owner |
+
+## Conventions
+
+- **Branch** from current `main`. Use neutral topic names such as `s07-effects` or `docs/<topic>`. Open a **draft PR**; never push to `main`.
+- **Commit identity:** `TTox.Tech <contact@ttox.tech>` as author and committer. Set it in the repository's local Git config.
+- **Commit message:** an imperative subject from the plan's row (for example `feat(effects): add a bass control with neutral default`). In the body, put `Sprint:`, `Requirement:` and `Verification:` lines, then the `Signed-off-by: TTox.Tech <contact@ttox.tech>` and `Project-Website: https://www.ttox.tech` trailers. Use one row per commit.
+- **Checks:** run `make check` before pushing. In the cloud, run each test that can run there, and say which ones need the rig.
+- **PR body:** what the listener observes, the sprint and row IDs, the test setup and result, and which hardware checks are still pending.
+- **Website:** use https://www.ttox.tech wherever a project link is needed.
+
+## How to update this file
+
+1. Update it **in the same PR** as the change it describes. A row is not `done` until this file records its evidence.
+2. Change the `Updated` timestamp (UTC, ISO 8601, minute precision) and `main at` hash in the header.
+3. Edit the tables to the true state. Do not delete history; move finished items out of *Pending human checks* and record the outcome in the log.
+4. **Append one line to the log for every event.** Never edit or remove an old line; correct it with a new line.
+5. At every sprint review and gate decision, the reviewer confirms this file matches reality before recording pass, hold or limited preview.
+
+## Log
+
+Append only, oldest first. **One event per line**, in this exact format, so tools can grep and sort it:
+
+`YYYY-MM-DDTHH:MMZ | <sprint or area> | <ref: PR #, row ID or commit> | <event> | <detail with results and environment> | <who>`
+
+Events: `merged`, `opened`, `verified-cloud`, `verified-hw`, `failed`, `blocked`, `decision`, `proposed`, `approved`, `note`. Times are UTC. Entries before this file existed come from Git history and project notes, and their times are merge times.
+
+```text
+2026-11-20T22:58Z | S01-S12 | PR #1 | merged | feature/linux-studio studio prototype merged to main: GTK 4 window, C++ LV2 processor in a client-owned PipeWire filter | TTox.Tech
+2026-11-20T23:38Z | plan | PRD + plan | decision | build bottom to top S01 to S12, each gate before the next; R15-R24 and Phase F proposals only (exact time not recorded; logged at PR #2 merge) | owner
+2026-11-20T23:38Z | plan | PR #2 | merged | development plan v2.0: implementation status, FxSound/EasyEffects audit, proposed R15-R24 and Phase F | TTox.Tech
+2026-11-21T00:09Z | design | PR #4 | merged | docs(design): studio console specified and GUI rows restated (plan v2.1) | TTox.Tech
+2026-11-21T00:09Z | S01 | PR #5 | merged | S01.01 fixtures, S01.03 sonix probe, S01.07 legacy mode retired; S01.02/S01.04/S01.05 need rig or Qubes | TTox.Tech
+2026-11-21T00:10Z | S01-S06 | PR #6 | merged | feature/linux-studio follow-up merged to main | TTox.Tech
+2026-11-21T00:31Z | design | PR #7 | merged | docs(design): two-scene studio design with icons and tooltips adopted (plan v2.2) | TTox.Tech
+2026-11-21T00:40Z | S02 | PR #8 | merged | routing: endpoints, owned sink, link, move streams, rollback, restore; tests/routing-session.sh runs in cloud with builtin copy filter | TTox.Tech
+2026-11-21T00:40Z | S02 | PR #8 | verified-hw | owner CachyOS make check on main passed; PipeWire 1.6.11, WirePlumber 0.5 (exact time not recorded; logged at merge) | owner
+2026-11-21T00:58Z | S03 | PR #9 | merged | recovery: Session.reconcile follow/pin, resume, rebuild; output linked manually (node.autoconnect=false) because WP 0.4 ignores node.dont-fallback | TTox.Tech
+2026-11-21T01:27Z | S04 | PR #10 | merged | DSP: offline renderer build/sonix-render, tests/dsp.py, limiter reduction, input peaks, sonix/meter.py | TTox.Tech
+2026-11-21T01:27Z | S04 | PR #10 | verified-hw | owner CachyOS make check on s04-dsp passed in full including S04.08 live vs offline (1 kHz EQ and full chain) (exact time not recorded) | owner
+2026-11-21T08:39Z | S05 | PR #11 | merged | studio console: sonix/studio.py, widgets.py, theme.py, icons; 58 console checks on broadway in cloud | TTox.Tech
+2026-11-21T08:39Z | S05 | PR #11 | verified-hw | owner CachyOS make check passed all rows (58 console, routing, live vs offline); portal FUSE cleanup fixed in tests/studio-session.sh (exact time not recorded) | owner
+2026-11-21T08:40Z | S04 | PR #12 | merged | look-ahead limiter approved by owner: 1.5 ms look-ahead, 20 ms hold, 90 ms release, 71 frames latency at 48 kHz | TTox.Tech
+2026-11-21T08:40Z | S04 | PR #12 | verified-hw | owner CachyOS make check on main passed in full (exact time not recorded) | owner
+2026-11-21T11:03Z | CLI | PR #13 | merged | fix(cli): refuse an existing output file before starting FFmpeg | TTox.Tech
+2026-11-21T11:16Z | S06 | PR #14 | merged | S06.01-S06.09: preset format 2, atomic saves, export/import, per-output bindings, v1 upgrade, launcher, uninstall, PKGBUILD | TTox.Tech
+2026-11-21T11:16Z | S06 | S06.10 | blocked | waiting on owner CachyOS run: make check, make arch, pacman -U, menu launch, wired/USB/BT, upgrade, uninstall | owner
+2026-11-21T11:28Z | S03 | PR #15 | merged | S03.07 volume check waits for a new output's levels to settle; failure seen on owner CachyOS with WP 0.5 | TTox.Tech
+2026-11-21T12:05Z | plan | PR #16 | proposed | plan v2.3: research of 32 ideas, proposed R25-R44 and Phase G (S17-S24); none approved | TTox.Tech
+2026-11-21T12:05Z | process | PR #16 | opened | docs/STATE.md and AGENTS.md added; updating STATE.md is now part of every sprint review and gate | TTox.Tech
+```
+
+**Prepared by TTox.Tech** · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)

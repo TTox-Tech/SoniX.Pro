@@ -41,5 +41,6 @@ check: all build/sonix-render
 	python3 -m unittest discover -s tests -p 'test_*.py'
 	$(CXX) -std=c++17 -O2 -Wall tests/processor_test.cpp native/processor.cpp -o build/processor-test $(shell pkg-config --cflags lv2)
 	build/processor-test
+	bash tests/console-session.sh
 	bash tests/routing-session.sh
 	bash tests/studio-session.sh

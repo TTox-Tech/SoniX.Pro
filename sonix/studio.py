@@ -1,151 +1,566 @@
-"""Linux desktop playback studio. GTK stays on the UI thread."""
+"""SoniX.Pro studio console: the Sound and Routing scenes. GTK stays on the UI thread."""
 from concurrent.futures import ThreadPoolExecutor
 import signal
 import sys
+import time
+from types import SimpleNamespace
 
 import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gio, GLib, Gtk
 
 from .meter import FLOOR, Meters, text
-from .profiles import EFFECTS, FACTORY, FREQUENCIES, LABELS, LIMITS, preset_dir, read_preset, save_preset
-from .session import BUILD, Session, command, devices, recover
+from .probe import server_info
+from .profiles import EFFECTS, FACTORY, FREQUENCIES, LIMITS, preset_dir, read_preset, save_preset
+from .session import BUILD, FOLLOW, PIN, Session, command, devices, recover
+from .theme import Theme
+from .widgets import Curve, Fader, Icon, KnobControl, Meter, icon_button, signed, spoken_db, tooltip
+
+NARROW = 1100  # below this window width the Output module moves under Character
+SILENCE_SECONDS = 2.0
+HINTS = {
+    "Clarity": "Brings voices and detail forward.",
+    "Ambience": "Adds a sense of room around the sound.",
+    "Width": "Makes the stereo image wider.",
+    "Dynamics": "Adds punch and lifts quiet detail.",
+    "Bass": "Adds warmth and weight to the low end.",
+}
+SHORTCUTS = (("Ctrl+1", "Sound scene"), ("Ctrl+2", "Routing scene"), ("Ctrl+E", "Turn SoniX.Pro on or off"),
+             ("B", "Hear the original sound"), ("Ctrl+S", "Save preset"), ("Ctrl+L", "Speak the output levels"),
+             ("?", "Show this sheet"), ("Ctrl+Q", "Quit"),
+             ("Arrows", "Move a fader or knob by 0.5 (Shift: 0.1)"), ("Page Up/Down", "Move by a larger step"),
+             ("Home", "Reset a fader or knob"))
+
+
+def backend():
+    """The audio system the studio drives. Tests pass their own."""
+    def default():
+        return command("pactl", "get-default-sink")
+
+    def spec():
+        info = server_info()
+        return info.get("default_sample_specification", "") if info else ""
+    return SimpleNamespace(Session=Session, devices=devices, default=default, recover=recover, spec=spec)
+
+
+def device_icon(name):
+    name = name.lower()
+    if "bluez" in name or "headphone" in name or "headset" in name:
+        return "headphones"
+    if "hdmi" in name or "displayport" in name:
+        return "monitor"
+    if "usb" in name:
+        return "usb"
+    return "speaker"
+
+
+class OutputList(Gtk.Box):
+    """One row per stereo output: radio, device icon and name."""
+
+    def __init__(self, changed):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL)
+        self.rows, self.changed = {}, changed
+
+    def set_items(self, outputs, selected):
+        for name, (row, _, _) in list(self.rows.items()):
+            self.remove(row)
+        self.rows, group = {}, None
+        for name, label in outputs.items():
+            row = Gtk.Box(spacing=12, css_classes=["device-row"])
+            radio = Gtk.CheckButton(group=group)
+            group = group or radio
+            radio.update_property([Gtk.AccessibleProperty.LABEL], [label])
+            radio.connect("toggled", lambda b: b.get_active() and self.changed())
+            text_label = Gtk.Label(label=label, xalign=0, hexpand=True, ellipsize=3)
+            pin = Icon("pin", 14)
+            pin.add_css_class("live")
+            pin.set_visible(False)
+            for child in (radio, Icon(device_icon(name), 16), text_label, pin):
+                row.append(child)
+            self.append(row)
+            self.rows[name] = (row, radio, pin)
+        if not self.set_active_id(selected) and self.rows:
+            next(iter(self.rows.values()))[1].set_active(True)
+
+    def get_active_id(self):
+        return next((n for n, (_, radio, _) in self.rows.items() if radio.get_active()), None)
+
+    def get_active_text(self):
+        name = self.get_active_id()
+        return self.label(name) if name else ""
+
+    def label(self, name):
+        row = self.rows.get(name)
+        return row[0].get_last_child().get_prev_sibling().get_label() if row else name
+
+    def set_active_id(self, name):
+        if name in self.rows:
+            self.rows[name][1].set_active(True)
+            return True
+        return False
+
+    def mark_pinned(self, name):
+        for key, (_, _, pin) in self.rows.items():
+            pin.set_visible(key == name)
+
+    def lock(self, locked):
+        for _, radio, _ in self.rows.values():
+            radio.set_sensitive(not locked)
+
+
+class PresetPicker(Gtk.Box):
+    """‹ name ● ▾ ›: step through presets or pick one from the list."""
+
+    def __init__(self, changed):
+        super().__init__(spacing=6)
+        self.names, self.changed = Gtk.StringList(), changed
+        self.previous = icon_button("chevron-left", "Previous preset", size=14)
+        self.following = icon_button("chevron-right", "Next preset", size=14)
+        self.dropdown = Gtk.DropDown(model=self.names, hexpand=True)
+        self.dropdown.update_property([Gtk.AccessibleProperty.LABEL], ["Preset"])
+        self.dropdown.set_tooltip_markup(tooltip("Preset", "Choose saved settings."))
+        self.edited = Gtk.Label(label="●", css_classes=["edited"], visible=False)
+        self.edited.set_tooltip_text("Edited since the preset was loaded")
+        display = Gtk.Box(spacing=8, css_classes=["preset"], hexpand=True)
+        display.set_size_request(170, -1)
+        display.append(self.dropdown)
+        display.append(self.edited)
+        for child in (self.previous, display, self.following):
+            self.append(child)
+        self.previous.connect("clicked", lambda *_: self.step(-1))
+        self.following.connect("clicked", lambda *_: self.step(1))
+        self.dropdown.connect("notify::selected", lambda *_: self.changed(self))
+
+    def append_name(self, name):
+        self.names.append(name)
+
+    def ids(self):
+        return [self.names.get_string(i) for i in range(self.names.get_n_items())]
+
+    def get_active_id(self):
+        item = self.dropdown.get_selected_item()
+        return item.get_string() if item else None
+
+    def set_active_id(self, name):
+        if name not in self.ids():
+            return False
+        self.dropdown.set_selected(self.ids().index(name))
+        return True
+
+    def step(self, direction):
+        count = self.names.get_n_items()
+        if count:
+            self.dropdown.set_selected((self.dropdown.get_selected() + direction) % count)
+
+
+class SoundLayout(Gtk.Grid):
+    """Equalizer and Character on the left, Output on the right; Output drops under Character when narrow."""
+    __gtype_name__ = "SonixSoundLayout"
+
+    def __init__(self, equalizer, character, output):
+        super().__init__(column_spacing=14, row_spacing=12)
+        self.modules, self.narrow = (equalizer, character, output), None
+        self.place(False)
+
+    def place(self, narrow):
+        if narrow == self.narrow:
+            return
+        self.narrow = narrow
+        equalizer, character, output = self.modules
+        for module in self.modules:
+            if module.get_parent():
+                self.remove(module)
+        self.attach(equalizer, 0, 0, 1, 1)
+        self.attach(character, 0, 1, 1, 1)
+        if narrow:
+            self.attach(output, 0, 2, 1, 1)
+        else:
+            self.attach(output, 1, 0, 1, 2)
+
+
+def module(title, icon):
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, css_classes=["module"])
+    head = Gtk.Box(spacing=8)
+    head.append(Icon(icon, 15))
+    head.append(Gtk.Label(label=title, xalign=0, css_classes=["module-title"]))
+    box.append(head)
+    box.head = head
+    return box
+
 
 class Studio(Gtk.ApplicationWindow):
-    def __init__(self, application):
+    def __init__(self, application, audio=None):
         super().__init__(application=application, title="SoniX.Pro")
-        self.set_default_size(780, 630)
-        self.session = Session()
+        self.audio = audio or backend()
+        self.set_default_size(1280, 760)
+        self.add_css_class("sonix-studio")
+        self.theme = Theme(self.get_display())
+        self.session = self.audio.Session()
         self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="audio-control")
         self.active = self.busy = self.closing = self.loading = self.waiting = False
+        self.offline = self.wanted = False
         self.pending = 0
         self.revision = self.applied = 0
         self.values = FACTORY["Flat"].copy()
-        self.sliders = {}
+        self.sample_spec = ""
         self.meter_library = None
-        self.meters = []
-        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
-        for edge in ("start", "end", "top", "bottom"):
-            getattr(root, "set_margin_" + edge)(18)
-        scroll = Gtk.ScrolledWindow()
-        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        scroll.set_child(root)
-        self.set_child(scroll)
-        title = Gtk.Label(label="SoniX.Pro", xalign=0)
-        title.add_css_class("title-1")
-        root.append(title)
-        self.status = Gtk.Label(label="Checking audio session…", xalign=0, wrap=True)
-        root.append(self.status)
-        row = Gtk.Box(spacing=8)
-        root.append(row)
-        self.output = Gtk.ComboBoxText(hexpand=True)
-        self.pair_label(row, "_Output", self.output)
-        self.refresh = self.button(row, "Refresh", self.discover)
-        row = Gtk.Box(spacing=8)
-        root.append(row)
-        self.power = self.button(row, "Enable playback", self.toggle)
-        self.power.add_css_class("suggested-action")
-        self.bypass = Gtk.ToggleButton(label="Dry bypass")
-        self.bypass.connect("toggled", self.edited)
-        row.append(self.bypass)
-        self.button(row, "Quit", lambda *_: self.close())
-        row = Gtk.Box(spacing=8)
-        root.append(row)
-        self.presets = Gtk.ComboBoxText(hexpand=True)
-        self.pair_label(row, "_Preset", self.presets)
-        for name in FACTORY:
-            self.presets.append(name, name)
-        for file in sorted(preset_dir().glob("*.json")):
-            if file.stem not in FACTORY:
-                self.presets.append(file.stem, file.stem)
-        self.presets.set_active_id("Flat")
-        self.presets.connect("changed", self.select_profile)
-        self.button(row, "Save as…", self.save_dialog)
-        self.dirty = Gtk.Label(xalign=0)
-        root.append(self.dirty)
-        # Breeze's 6 px scrollbar thumb, 10 px border and −18 px margins
-        # sum to a negative cross-axis request. Keep the long axis themed.
-        self.add_css_class("sonix-studio")
-        self.scroll_style = Gtk.CssProvider()
-        self.scroll_style.load_from_data(
-            b".sonix-studio scrollbar.vertical slider { min-width: 8px; }"
-            b".sonix-studio scrollbar.horizontal slider { min-height: 8px; }"
-        )
-        Gtk.StyleContext.add_provider_for_display(
-            self.get_display(), self.scroll_style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
-        )
-        pages = Gtk.Notebook()
-        root.append(pages)
-        for label, entries in [
-            ("Effects", list(zip(EFFECTS, LABELS)) + [("Master", "Master gain · dB")]),
-            ("Equalizer", [(f"EQ{i}", f"{hz:,} Hz · dB") for i, hz in enumerate(FREQUENCIES)])
-        ]:
-            grid = Gtk.Grid(column_spacing=12, row_spacing=5, margin_top=12, margin_bottom=12, margin_start=10, margin_end=10)
-            for i, (key, text) in enumerate(entries):
-                lo, hi = LIMITS[key]
-                slider = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, lo, hi, 0.5)
-                slider.set_hexpand(True)
-                slider.set_draw_value(True)
-                slider.set_digits(1)
-                slider.set_value_pos(Gtk.PositionType.RIGHT)
-                lab = Gtk.Label(label=text, xalign=0)
-                lab.set_mnemonic_widget(slider)
-                slider.update_property([Gtk.AccessibleProperty.LABEL], [text])
-                slider.set_value(self.values[key])
-                slider.connect("value-changed", self.slider_changed, key)
-                self.sliders[key] = slider
-                grid.attach(lab, 0, i, 1, 1)
-                grid.attach(slider, 1, i, 1, 1)
-            pages.append_page(grid, Gtk.Label(label=label))
-        meters = Gtk.Grid(column_spacing=12, row_spacing=4)
-        root.append(meters)
-        for i, channel in enumerate(("Left", "Right")):
-            level = Gtk.LevelBar(min_value=0, max_value=60, hexpand=True)
-            lab = Gtk.Label(label=channel + " output", xalign=0)
-            reading = Gtk.Label(label="−∞ dBFS", width_chars=10)
-            meters.attach(lab, 0, i, 1, 1)
-            meters.attach(level, 1, i, 1, 1)
-            meters.attach(reading, 2, i, 1, 1)
-            self.meters.append((level, reading))
-        self.meter_timer = GLib.timeout_add(120, self.read_levels)
+        self.quiet_since = None
+        self.last_read = time.monotonic()
+        self.sliders = {}  # one Gtk.Adjustment per preset key
+        for key, (low, high) in LIMITS.items():
+            adjustment = Gtk.Adjustment(value=self.values[key], lower=low, upper=high,
+                                        step_increment=0.5, page_increment=3)
+            adjustment.connect("value-changed", self.slider_changed, key)
+            self.sliders[key] = adjustment
+
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.set_child(root)
+        status = self.build_status()  # first, because building the controls reports state
+        self.bypass = None
+        root.append(self.build_header())
+        self.stack = Gtk.Stack(vexpand=True, transition_duration=150)
+        settings = Gtk.Settings.get_default()
+        self.stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE
+                                       if settings is None or settings.props.gtk_enable_animations
+                                       else Gtk.StackTransitionType.NONE)
+        self.stack.add_named(self.scroller(self.build_sound()), "sound")
+        self.stack.add_named(self.scroller(self.build_routing()), "routing")
+        root.append(self.stack)
+        root.append(status)
+        self.scene("sound")
+        self.install_shortcuts()
+
+        self.meter_timer = GLib.timeout_add(50, self.read_levels)
         self.connect("close-request", self.request_close)
+        self.connect("notify::default-width", lambda *_: GLib.idle_add(self.reflow))
+        self.connect("notify::maximized", lambda *_: GLib.idle_add(self.reflow))
         self.poll = GLib.timeout_add_seconds(2, self.poll_route)
         self.discover()
 
-    @staticmethod
-    def pair_label(row, text, widget):
-        label = Gtk.Label(label=text, use_underline=True)
-        label.set_mnemonic_widget(widget)
-        row.append(label)
-        row.append(widget)
+    # Layout ---------------------------------------------------------------------------------
 
     @staticmethod
-    def button(row, text, handler):
-        btn = Gtk.Button(label=text)
-        row.append(btn)
-        btn.connect("clicked", handler)
-        return btn
+    def scroller(child):
+        scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.AUTOMATIC,
+                                    vscrollbar_policy=Gtk.PolicyType.AUTOMATIC)
+        for edge in ("start", "end"):
+            getattr(child, "set_margin_" + edge)(22)
+        child.set_margin_top(4)
+        scroll.set_child(child)
+        return scroll
 
-    def read_levels(self):
-        if self.active and self.meter_library is None:
-            self.meter_library = Meters(BUILD / "lv2" / "sonix.lv2" / "stereo.so")
-        for channel, (meter, label) in enumerate(self.meters):
-            db = self.meter_library.output(channel) if self.meter_library else float("-inf")
-            db = db if self.active else float("-inf")
-            meter.set_value(max(0, min(60, db - FLOOR)))
-            label.set_text(text(db))
+    def build_header(self):
+        header = Gtk.Box(spacing=14, css_classes=["header"])
+        wordmark = Gtk.Label(css_classes=["wordmark"])
+        wordmark.set_markup("<b>SONIX</b>PRO")
+        wordmark.set_margin_end(18)
+        header.append(wordmark)
+        switch = Gtk.Box(css_classes=["linked", "scenes"])
+        self.scene_buttons = {}
+        group = None
+        for name, icon, label, title, sentence, key in (
+                ("sound", "sliders", "Sound", "Sound", "Shape the sound", "Ctrl+1"),
+                ("routing", "route", "Routing", "Routing", "Choose outputs and behaviour", "Ctrl+2")):
+            content = Gtk.Box(spacing=8)
+            content.append(Icon(icon, 14))
+            content.append(Gtk.Label(label=label))
+            button = Gtk.ToggleButton(child=content, group=group, css_classes=["scene"])
+            button.set_tooltip_markup(tooltip(title, sentence, key))
+            button.connect("toggled", lambda b, n=name: b.get_active() and self.scene(n))
+            group = group or button
+            self.scene_buttons[name] = button
+            switch.append(button)
+        header.append(switch)
+        self.presets = PresetPicker(self.select_profile)
+        for name in FACTORY:
+            self.presets.append_name(name)
+        for file in sorted(preset_dir().glob("*.json")):
+            if file.stem not in FACTORY:
+                self.presets.append_name(file.stem)
+        self.presets.set_active_id("Flat")
+        self.presets.set_margin_start(18)
+        header.append(self.presets)
+        header.append(Gtk.Box(hexpand=True))
+        self.bypass = icon_button("bypass", "Bypass", "Hear the original sound.", "B", toggle=True)
+        self.bypass.connect("toggled", self.edited)
+        self.save = icon_button("save", "Save preset", "Keep these settings under a name.", "Ctrl+S")
+        self.save.connect("clicked", self.save_dialog)
+        self.power = icon_button("power", "Power", "Turn SoniX.Pro on or off.", "Ctrl+E", css="power", size=18)
+        self.power.connect("clicked", self.toggle)
+        menu = Gio.Menu()
+        menu.append("Shortcuts", "win.shortcuts")
+        menu.append("About SoniX.Pro", "win.about")
+        menu.append("Quit", "win.quit")
+        self.menu = Gtk.MenuButton(menu_model=menu, child=Icon("menu", 16), css_classes=["flat"])
+        self.menu.set_tooltip_markup(tooltip("Menu", "Shortcuts, About and Quit."))
+        self.menu.update_property([Gtk.AccessibleProperty.LABEL], ["Menu"])
+        for child in (self.bypass, self.save, self.power, self.menu):
+            header.append(child)
+        return header
+
+    def build_sound(self):
+        eq = module("Equalizer", "wave")
+        eq.head.append(Gtk.Box(hexpand=True))
+        flat = icon_button("flat", "Flat", "Set every band to 0 dB.", size=14)
+        flat.connect("clicked", lambda *_: [self.sliders[f"EQ{i}"].set_value(0) for i in range(10)])
+        eq.head.append(flat)
+        bands = [self.sliders[f"EQ{i}"] for i in range(10)]
+        column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, hexpand=True)
+        self.curve = Curve(bands, self.theme)
+        column.append(self.curve)
+        row = Gtk.Box(homogeneous=True)
+        self.faders = [Fader(a, hz) for a, hz in zip(bands, FREQUENCIES)]
+        for fader in self.faders:
+            row.append(fader)
+        column.append(row)
+        eq.append(column)
+
+        character = module("Character", "dial")
+        knobs = Gtk.Box(homogeneous=True, spacing=8)
+        self.knobs = {}
+        for name in EFFECTS:
+            control = KnobControl(name, self.sliders[name], 0.0, self.theme,
+                                  HINTS[name] + " Double-click to reset.")
+            self.knobs[name] = control
+            knobs.append(control)
+        character.append(knobs)
+
+        output = module("Output", "speaker")
+        output.set_size_request(300, -1)
+        master = KnobControl("Master", self.sliders["Master"], 0.0, self.theme,
+                             "Overall level after processing. Your system volume stays as it is. "
+                             "Double-click to reset.", fmt=lambda v: signed(v) + " dB", unit="decibels",
+                             spoken=lambda v: f"Master {spoken_db(v)}")
+        self.knobs["Master"] = master
+        output.append(master)
+        meters = Gtk.Box(spacing=16, vexpand=True)
+        self.meter = Meter(self.theme)
+        meters.append(self.meter)
+        readings = Gtk.Grid(row_spacing=8, column_spacing=14, valign=Gtk.Align.START)
+        self.readouts = []
+        for i, channel in enumerate(("PEAK L", "PEAK R")):
+            readings.attach(Gtk.Label(label=channel, xalign=0, css_classes=["readout", "dim"]), 0, i, 1, 1)
+            value = Gtk.Label(label="−∞", xalign=1, width_chars=6, css_classes=["readout"])
+            readings.attach(value, 1, i, 1, 1)
+            self.readouts.append(value)
+        reset = icon_button("refresh", "Reset meters", "Clear the held peaks and the CLIP light.", size=14)
+        reset.connect("clicked", lambda *_: self.reset_meters())
+        readings.attach(reset, 0, 2, 2, 1)
+        meters.append(readings)
+        output.append(meters)
+        self.sound_layout = SoundLayout(eq, character, output)
+        eq.set_hexpand(True)
+        character.set_hexpand(True)
+        return self.sound_layout
+
+    def build_routing(self):
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
+        devices_module = module("Output device", "speaker")
+        devices_module.head.append(Gtk.Box(hexpand=True))
+        self.follow = icon_button("follow", "Follow default output",
+                                  "Play through whichever output you choose in your system settings.", toggle=True)
+        self.pin = icon_button("pin", "Pin this output", "Always play through the output selected below.",
+                               toggle=True)
+        self.pin.set_group(self.follow)
+        self.pin.set_active(True)
+        for button in (self.follow, self.pin):
+            button.connect("toggled", lambda *_: self.policy_changed())
+            devices_module.head.append(button)
+        self.output = OutputList(self.output_changed)
+        devices_module.append(self.output)
+        footer = Gtk.Box(spacing=10)
+        self.policy_note = Gtk.Label(xalign=0, wrap=True, hexpand=True, css_classes=["dim"])
+        footer.append(Icon("info", 14))
+        footer.append(self.policy_note)
+        self.refresh = icon_button("refresh", "Retry", "Look for outputs and reconnect to the audio system.")
+        self.refresh.connect("clicked", self.retry)
+        footer.append(self.refresh)
+        devices_module.append(footer)
+        page.append(devices_module)
+        self.policy_changed()
+        return page
+
+    def build_status(self):
+        bar = Gtk.Box(spacing=14, css_classes=["status"])
+        self.status_dot = Gtk.Label(label="●", css_classes=["dot"])
+        self.status_word = Gtk.Label(label="CHECKING", css_classes=["status-word"])
+        self.status = Gtk.Label(xalign=0, ellipsize=3, hexpand=True)
+        self.status_retry = icon_button("refresh", "Retry", "Reconnect to the audio system.", size=14)
+        self.status_retry.connect("clicked", self.retry)
+        self.status_retry.set_visible(False)
+        self.status_policy = Gtk.Label(xalign=1, css_classes=["dim"])
+        for child in (self.status_dot, self.status_word, self.status, self.status_retry, self.status_policy):
+            bar.append(child)
+        return bar
+
+    def install_shortcuts(self):
+        for name, handler in (("shortcuts", self.show_shortcuts), ("about", self.show_about),
+                              ("quit", lambda *_: self.close())):
+            action = Gio.SimpleAction.new(name, None)
+            action.connect("activate", handler)
+            self.add_action(action)
+        controller = Gtk.ShortcutController()
+        controller.set_scope(Gtk.ShortcutScope.MANAGED)
+        for trigger, callback in (
+                ("<Control>1", lambda *_: self.scene("sound")), ("<Control>2", lambda *_: self.scene("routing")),
+                ("<Control>e", lambda *_: self.toggle()), ("<Control>s", lambda *_: self.save_dialog()),
+                ("<Control>l", lambda *_: self.speak_levels()), ("<Control>q", lambda *_: self.close()),
+                ("b", lambda *_: self.bypass.is_sensitive() and self.bypass.set_active(not self.bypass.get_active())),
+                ("question", lambda *_: self.show_shortcuts())):
+            controller.add_shortcut(Gtk.Shortcut(trigger=Gtk.ShortcutTrigger.parse_string(trigger),
+                                                 action=Gtk.CallbackAction.new(lambda *a, c=callback: c() or True)))
+        self.add_controller(controller)
+
+    def scene(self, name):
+        self.stack.set_visible_child_name(name)
+        if not self.scene_buttons[name].get_active():
+            self.scene_buttons[name].set_active(True)
         return True
 
+    def reflow(self):
+        self.sound_layout.place(self.get_width() < NARROW if self.get_width() else False)
+        return False
+
+    def do_size_allocate(self, width, height, baseline):
+        Gtk.ApplicationWindow.do_size_allocate(self, width, height, baseline)
+        if (width < NARROW) != self.sound_layout.narrow:
+            GLib.idle_add(self.reflow)
+
+    def show_shortcuts(self, *_):
+        sheet = Gtk.Window(title="Keyboard shortcuts", transient_for=self, modal=True, css_classes=["sonix-studio"])
+        grid = Gtk.Grid(row_spacing=10, column_spacing=24, margin_top=20, margin_bottom=20,
+                        margin_start=24, margin_end=24)
+        for row, (key, meaning) in enumerate(SHORTCUTS):
+            grid.attach(Gtk.Label(label=key, xalign=0, css_classes=["readout", "live"]), 0, row, 1, 1)
+            grid.attach(Gtk.Label(label=meaning, xalign=0), 1, row, 1, 1)
+        sheet.set_child(grid)
+        sheet.present()
+        return True
+
+    def show_about(self, *_):
+        Gtk.AboutDialog(transient_for=self, modal=True, program_name="SoniX.Pro",
+                        comments="Linux audio studio", website="https://www.ttox.tech",
+                        copyright="TTox.Tech · contact@ttox.tech").present()
+
+    # State and status -----------------------------------------------------------------------
+
+    def target(self):
+        return self.output.get_active_id()
+
+    def policy(self):
+        return FOLLOW if self.follow.get_active() else PIN
+
+    def policy_changed(self):
+        follow = self.policy() == FOLLOW
+        self.policy_note.set_text(
+            "SoniX.Pro moves with the output you choose in your system settings. If an output disconnects, "
+            "the route waits until you choose another." if follow else
+            "SoniX.Pro stays on the selected output. If it disconnects, playback pauses until it returns, "
+            "and nothing plays through your speakers by surprise.")
+        self.output.mark_pinned(None if follow else self.target())
+        self.show_status()
+
+    def output_changed(self):
+        self.output.mark_pinned(None if self.policy() == FOLLOW else self.target())
+        self.show_status()
+
+    def show_status(self, message=None):
+        """Show the engine state in the status line: word, output, format and policy."""
+        if self.bypass is None or not hasattr(self, "output") or not hasattr(self, "follow"):
+            return  # still building the window
+        if self.offline:
+            word, tone = "OFFLINE", "caution"
+        elif self.active and self.waiting:
+            word, tone = "WAITING", "caution"
+        elif self.active and self.bypass.get_active():
+            word, tone = "BYPASSED", "caution"
+        elif self.active:
+            word, tone = "ACTIVE", "live"
+        else:
+            word, tone = "OFF", None
+        self.status_word.set_text(word)
+        for css in ("live", "caution"):
+            self.status_dot.remove_css_class(css)
+        if tone:
+            self.status_dot.add_css_class(tone)
+        if message is None:
+            name = self.output.label(self.session.target if self.active and self.session.target else self.target())
+            if self.offline:
+                message = "No audio server answered. Start PipeWire, then retry."
+            elif self.active and self.waiting:
+                message = f"{name} · waiting for the output to return"
+            elif self.active and self.bypass.get_active():
+                message = f"{name} · playing the original sound"
+            elif self.active and self.quiet_since and time.monotonic() - self.quiet_since >= SILENCE_SECONDS:
+                message = f"{name} · no audio playing"
+            elif self.active:
+                message = name
+            elif self.output.rows:
+                message = f"{name} · ready, press Power to turn on"
+            else:
+                message = "No stereo output found. Connect an output and retry."
+            if self.sample_spec and not self.offline:
+                message += " · " + self.sample_spec
+        self.status.set_text(message)
+        self.status_retry.set_visible(self.offline)
+        self.status_policy.set_text("Follow default output" if self.policy() == FOLLOW
+                                    else "Pinned output")
+
     def availability(self):
-        self.power.set_label("Disable playback" if self.active else "Enable playback")
-        self.power.set_sensitive(not self.busy and (self.active or self.output.get_active_id() is not None))
+        self.power.set_sensitive(not self.busy and (self.active or self.target() is not None))
+        if self.active:
+            self.power.add_css_class("on")
+        else:
+            self.power.remove_css_class("on")
+        self.power.update_property([Gtk.AccessibleProperty.LABEL], [f"Power, {'on' if self.active else 'off'}"])
         self.refresh.set_sensitive(not self.busy and not self.active)
-        self.output.set_sensitive(not self.active and not self.busy)
+        self.status_retry.set_sensitive(not self.busy)
+        self.output.lock(self.active or self.busy)
+        self.follow.set_sensitive(not self.active and not self.busy)
+        self.pin.set_sensitive(not self.active and not self.busy)
         self.bypass.set_sensitive(self.active and not self.waiting)
 
-    def job(self, fn, done):
+    def read_levels(self):
+        now = time.monotonic()
+        seconds, self.last_read = now - self.last_read, now
+        if self.active and self.meter_library is None:
+            self.meter_library = Meters(BUILD / "lv2" / "sonix.lv2" / "stereo.so")
+        peaks = [self.meter_library.output(ch) if self.meter_library else float("-inf") for ch in (0, 1)]
+        if not self.active:
+            peaks = [float("-inf")] * 2
+        self.meter.feed(peaks, seconds)
+        for value, meter in zip(self.readouts, self.meter.channels):
+            value.set_text(f"{meter.hold:.1f}" if meter.hold > FLOOR else "−∞")
+        quiet = all(p <= FLOOR for p in peaks)
+        if self.active and quiet:
+            if self.quiet_since is None:
+                self.quiet_since = now
+            elif now - self.quiet_since >= SILENCE_SECONDS and not self.busy and not self.waiting:
+                self.show_status()
+        else:
+            if self.quiet_since is not None and now - self.quiet_since >= SILENCE_SECONDS:
+                self.quiet_since = None
+                self.show_status()
+            self.quiet_since = None
+        return True
+
+    def reset_meters(self):
+        self.meter.reset()
+
+    def speak_levels(self):
+        words = []
+        for side, meter in zip(("Left", "Right"), self.meter.channels):
+            words.append(f"{side} {text(meter.level).replace(' dBFS', '')} dBFS" if meter.level > FLOOR
+                         else f"{side} silent")
+        self.announce(", ".join(words), Gtk.AccessibleAnnouncementPriority.MEDIUM)
+        return True
+
+    # Engine control -------------------------------------------------------------------------
+
+    def job(self, fn, done, failed=None):
         self.busy = True
         self.availability()
+
         def finish(future):
             self.busy = False
             if self.closing:
@@ -154,50 +569,77 @@ class Studio(Gtk.ApplicationWindow):
                 done(future.result())
             except Exception as error:
                 self.active = bool(self.session.handle)
-                self.status.set_text(str(error))
+                if failed:
+                    failed(error)
+                else:
+                    self.show_status(str(error))
             self.availability()
             return False
         self.pool.submit(fn).add_done_callback(lambda f: GLib.idle_add(finish, f))
 
-    def discover(self, *_):
-        selected = self.output.get_active_id()
-        def found(result):
-            outputs, default = result
-            self.output.remove_all()
-            for key, label in outputs.items():
-                self.output.append(key, label)
-            self.output.set_active_id(selected if selected in outputs else default)
-            if self.output.get_active_id() is None and outputs:
-                self.output.set_active(0)
-            self.status.set_text("Off · select an output and enable playback." if outputs else "No stereo output found. Connect an output and refresh.")
+    def discover(self, *_, then=None):
+        selected = self.target()
+
         def scan():
-            recover()  # undo what a killed earlier run left behind
-            return devices(), command("pactl", "get-default-sink")
-        self.job(scan, found)
+            self.audio.recover()  # undo what a killed earlier run left behind
+            return self.audio.devices(), self.audio.default(), self.audio.spec()
+
+        def found(result):
+            outputs, default, spec = result
+            self.offline, self.sample_spec = False, spec
+            self.output.set_items(outputs, selected if selected in outputs else default)
+            self.output_changed()
+            self.show_status()
+            if then:
+                GLib.idle_add(then)
+
+        def lost(error):
+            self.offline = True
+            self.show_status()
+        self.job(scan, found, lost)
+
+    def retry(self, *_):
+        """Reconnect after the audio system was interrupted, and resume the route if it was wanted."""
+        resume = self.wanted and not self.active
+        self.discover(then=(lambda: self.toggle() and False) if resume else None)
 
     def toggle(self, *_):
-        if self.busy:
-            return
+        if self.busy or (not self.active and self.target() is None):
+            return False
         starting = not self.active
-        self.status.set_text("Connecting stereo route…" if starting else "Restoring playback…")
-        target, values, revision = self.output.get_active_id(), self.values.copy(), self.revision
+        self.wanted = starting
+        self.show_status("Connecting the stereo route…" if starting else "Restoring direct playback…")
+        policy = self.policy()
+        target = self.audio.default() if starting and policy == FOLLOW and not self.offline else self.target()
+        values, revision = self.values.copy(), self.revision
+
         def work():
             if starting:
-                self.session.open(target, values)
+                self.session.open(target, values, policy)
             else:
                 self.session.close()
+
         def done(_):
-            self.active = starting
-            self.waiting = False
+            self.active, self.waiting, self.offline = starting, False, False
             self.bypass.set_active(False)
             self.applied = revision
-            self.status.set_text("Active · " + self.output.get_active_text() if starting else "Off · audio route released.")
-        self.job(work, done)
+            self.quiet_since = None
+            if starting and target != self.target():
+                self.output.set_active_id(target)
+            self.show_status()
 
-    def slider_changed(self, slider, key):
-        self.values[key] = slider.get_value()
+        def failed(error):
+            self.active = bool(self.session.handle)
+            self.offline = "connect" in str(error).lower() or "server" in str(error).lower()
+            self.show_status(f"Could not turn on: {error}" if starting else str(error))
+            self.status_retry.set_visible(True)
+        self.job(work, done, failed)
+        return True
+
+    def slider_changed(self, adjustment, key):
+        self.values[key] = adjustment.get_value()
         if not self.loading:
-            self.dirty.set_text("Edited preset")
+            self.presets.edited.set_visible(True)
             self.edited()
 
     def edited(self, *_):
@@ -205,6 +647,7 @@ class Studio(Gtk.ApplicationWindow):
         if self.pending:
             GLib.source_remove(self.pending)
         self.pending = GLib.timeout_add(65, self.apply)
+        self.show_status()
 
     def apply(self):
         if self.busy and not self.closing:
@@ -213,9 +656,10 @@ class Studio(Gtk.ApplicationWindow):
         if self.active and not self.closing:
             revision = self.revision
             values, dry = self.values.copy(), self.bypass.get_active()
+
             def done(_):
                 self.applied = revision
-                self.status.set_text(("Dry bypass · " if dry else "Active · ") + self.output.get_active_text())
+                self.show_status()
             self.job(lambda: self.session.update(values, dry), done)
         return False
 
@@ -223,29 +667,30 @@ class Studio(Gtk.ApplicationWindow):
         if self.active and not self.busy and not self.closing:
             def checked(state):
                 self.waiting = state == "waiting"
-                if self.waiting:
-                    self.status.set_text("Waiting for selected output · disable to release the route.")
-                elif self.applied != self.revision:
+                if state == "moved":
+                    self.output.set_active_id(self.session.target)
+                if not self.waiting and self.applied != self.revision:
                     self.apply()
-                else:
-                    self.status.set_text(("Dry bypass · " if self.bypass.get_active() else "Active · ") + self.output.get_active_text())
+                self.show_status()
             self.job(self.session.reconcile, checked)
         return True
 
-    def select_profile(self, combo):
-        name = combo.get_active_id()
+    # Presets --------------------------------------------------------------------------------
+
+    def select_profile(self, picker):
+        name = picker.get_active_id()
         if not name:
             return
         try:
             values = FACTORY[name] if name in FACTORY else read_preset(preset_dir() / (name + ".json"))
         except (OSError, ValueError) as error:
-            self.dirty.set_text(f"Preset load failed · {error}")
+            self.show_status(f"Preset load failed · {error}")
             return
         self.loading = True
-        for key, slider in self.sliders.items():
-            slider.set_value(values[key])
+        for key, adjustment in self.sliders.items():
+            adjustment.set_value(values[key])
         self.loading = False
-        self.dirty.set_text("")
+        self.presets.edited.set_visible(False)
         self.edited()
 
     def save_dialog(self, *_):
@@ -257,6 +702,7 @@ class Studio(Gtk.ApplicationWindow):
         dialog.add_button("Cancel", Gtk.ResponseType.CANCEL)
         dialog.add_button("Save", Gtk.ResponseType.OK)
         dialog.set_default_response(Gtk.ResponseType.OK)
+
         def respond(_, response):
             if response == Gtk.ResponseType.OK:
                 name = entry.get_text().strip()
@@ -266,12 +712,16 @@ class Studio(Gtk.ApplicationWindow):
                     error.set_text(str(exc))
                     return
                 if not self.presets.set_active_id(name):
-                    self.presets.append(name, name)
+                    self.presets.append_name(name)
                     self.presets.set_active_id(name)
-                self.dirty.set_text("Saved · " + name)
+                self.presets.edited.set_visible(False)
+                self.show_status("Saved · " + name)
             dialog.destroy()
         dialog.connect("response", respond)
         dialog.present()
+        return True
+
+    # Quit -----------------------------------------------------------------------------------
 
     def request_close(self, *_):
         if not self.closing:
@@ -281,24 +731,28 @@ class Studio(Gtk.ApplicationWindow):
             GLib.source_remove(self.meter_timer)
             if self.pending:
                 GLib.source_remove(self.pending)
+
             def finished(future):
                 try:
                     future.result()
                 except Exception as error:
                     print(f"Playback cleanup: {error}", file=sys.stderr)
                 self.pool.shutdown(wait=False)
-                Gtk.StyleContext.remove_provider_for_display(self.get_display(), self.scroll_style)
+                self.theme.remove()
                 self.destroy()
                 return False
             self.pool.submit(self.session.close).add_done_callback(lambda f: GLib.idle_add(finished, f))
         return True
 
+
 def run():
     app = Gtk.Application(application_id="tech.ttox.SoniXPro", flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
+
     def activate(_):
         window = app.get_active_window() or Studio(app)
-        window.present()
+        window.present()  # a second launch focuses the running window
     app.connect("activate", activate)
+
     def stop():
         if app.get_active_window():
             app.get_active_window().close()

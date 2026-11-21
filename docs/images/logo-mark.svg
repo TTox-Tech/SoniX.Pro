@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- SoniX.Pro logo · TTox.Tech · www.ttox.tech · wordmark outlined from Plus Jakarta Sans ExtraBold (SIL OFL 1.1) -->
+  <title>SoniX.Pro</title>
+  <g>
+    <rect x="16" y="16" width="480" height="480" rx="112" fill="#101214"/>
+    <g fill="none" stroke="#62D6EE" stroke-width="22" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M48,256 H84 C116,256 122,190 148,190 C166,190 174,222 192,222 C214,222 224,140 256,140 C288,140 298,222 320,222 C338,222 346,190 364,190 C390,190 396,256 428,256 H464"/>
+      <path d="M48,256 H84 C116,256 122,190 148,190 C166,190 174,222 192,222 C214,222 224,140 256,140 C288,140 298,222 320,222 C338,222 346,190 364,190 C390,190 396,256 428,256 H464" transform="matrix(1 0 0 -1 0 512)"/>
+    </g>
+  </g>
+</svg>

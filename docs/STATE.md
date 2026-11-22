@@ -1,6 +1,6 @@
 # SoniX.Pro | Project state
 
-**Updated** 2026-11-21T18:52Z · **main at** `7fb68bb` · **Maintainer** TTox.Tech · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)
+**Updated** 2026-11-21T20:40Z · **main at** `44ab495` · **Maintainer** TTox.Tech · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)
 
 This file is the single source of truth for *where the work stands*. Any person or coding agent, using any tool, should read it before starting and update it in the same PR as their change. The [development plan](DEVELOPMENT-PLAN.md) says *what* to build and in what order. The [PRD](PRD.md) is the product contract. This file says *what is done, what is verified, where, and what is waiting*. When this file and the plan disagree about status, this file wins. When they disagree about scope, the plan wins.
 
@@ -152,6 +152,7 @@ Events: `merged`, `opened`, `verified-cloud`, `verified-hw`, `failed`, `blocked`
 2026-11-21T17:20Z | code | refactor/lean-audit | opened | lean-code review, no behaviour change: shared atomic write and preset path, snap and meter label helpers, dead code and unused styles removed, Readout rejects inf; cloud make check identical to main (49 unit, processor-test, 99 console/install/routing checks); studio-session needs the rig | TTox.Tech
 2026-11-21T17:23Z | design | PR #21 | merged | studio design v3.1 on main (66f4fc1); GUI rows from S07 on follow it | owner
 2026-11-21T18:52Z | S03 | fix/route-rebuild-recovery | note | CachyOS make check passed on the local change: unit and processor checks, 73 console checks, install checks, private PipeWire routing including failed rebuild and Follow retry, and studio live-vs-offline checks; physical unplug and Bluetooth checks remain pending | TTox.Tech
+2026-11-21T20:40Z | audit | docs/sound-metrics-audit | opened | sound metrics audit (docs/audit/SOUND-METRICS.md, tests/metrics.py, tests/rig-check.sh): nulls bit exact, limiter sample-safe; true peak up to +2.83 dBTP, graphic EQ +3 to +7 dB over the sliders when bands overlap, 1 % THD at 20 Hz, settings up to +8 LU louder than bypass; proposals P1-P10 incl. R45 output classes, none approved | TTox.Tech
 ```
 
 **Prepared by TTox.Tech** · contact@ttox.tech · [www.ttox.tech](https://www.ttox.tech)

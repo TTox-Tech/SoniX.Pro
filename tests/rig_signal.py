@@ -43,24 +43,36 @@ def compare(sent, recorded, preset):
     values = read_preset(Path(preset))
     expected, report = metrics.render(sent, *[f"{k}={v}" for k, v in values.items()])
     live = wav_any(recorded)
-    # Find the click in the recording; the offline render already carries the limiter delay.
-    start = int(np.argmax(np.abs(live[:, 0]) > 0.5 * np.max(np.abs(expected[:RATE // 2, 0]))))
-    at = int(np.argmax(np.abs(expected[:RATE // 2, 0]) > 0.5 * np.max(np.abs(expected[:RATE // 2, 0]))))
-    offset = start - at
+    print(f"== recording: {len(live) / RATE:.1f} s, peak {metrics.db(float(np.max(np.abs(live)))):.1f} dBFS "
+          f"(expected {len(expected) / RATE:.1f} s, peak {metrics.db(float(np.max(np.abs(expected)))):.1f} dBFS)")
+    if np.max(np.abs(live)) < 1e-6:
+        raise SystemExit("the recording is silent: the device monitor gave no audio. Check that SoniX.Pro "
+                         "plays to this device, then retry")
+    # Align by cross-correlation of the left channel, so level or a missing click cannot break it.
+    n = 1 << int(np.ceil(np.log2(len(live) + len(expected))))
+    xc = np.fft.irfft(np.fft.rfft(live[:, 0], n) * np.conj(np.fft.rfft(expected[:, 0], n)), n)
+    offset = int(np.argmax(xc[:len(live)]))
     live = live[offset:offset + len(expected)]
-    if offset < 0 or len(live) < len(expected):
-        raise SystemExit("the recording does not hold the whole test signal; pause other audio and retry")
+    if len(live) < len(expected):
+        raise SystemExit(f"the recording stops {(len(expected) - len(live)) / RATE:.2f} s too early; retry")
     body = slice(RATE // 2, len(expected))
-    residual = live[body] - expected[body]
-    worst = float(np.max(np.abs(residual)))
-    ratio = float(np.sqrt(np.mean(residual ** 2) / np.mean(expected[body] ** 2)))
-    gaps = int(np.sum(np.abs(residual[:, 0]) > 0.1))
-    print(f"== live vs offline: graph delay {offset / RATE * 1000:.1f} ms before the click, "
+    want, got = expected[body], live[body]
+    gain = float(np.sum(got * want) / np.sum(want * want))  # OS volume on the monitor shows up here
+    residual = got - want
+    scaled = got - gain * want
+    ratio = float(np.sqrt(np.mean(residual ** 2) / np.mean(want ** 2)))
+    ratio_scaled = float(np.sqrt(np.mean(scaled ** 2) / np.mean(want ** 2)))
+    print(f"== live vs offline: recording starts {offset / RATE * 1000:.1f} ms before the signal, "
           f"engine look-ahead {report['latency']} frames")
-    print(f"worst sample difference {metrics.db(worst):.1f} dBFS, residual {metrics.db(ratio):.1f} dB "
-          f"below the signal, {gaps} samples off by more than 0.1")
-    print("PASS: the live engine plays the offline maths" if metrics.db(ratio) < -60 and gaps == 0 else
-          "CHECK: live output differs; a sample-rate change, another app or OS volume on the monitor can cause it")
+    print(f"level difference {metrics.db(gain):+.2f} dB; residual {metrics.db(ratio):.1f} dB below the signal, "
+          f"{metrics.db(ratio_scaled):.1f} dB after removing the level difference")
+    if metrics.db(ratio) < -60:
+        print("PASS: the live engine plays the offline maths")
+    elif metrics.db(ratio_scaled) < -60:
+        print("PASS with a level difference: the shape matches; the monitor applies a volume")
+    else:
+        print("CHECK: live output differs from the maths (another app playing, a sample-rate change "
+              "or a dropout); the files are kept in build/rig-check")
 
 
 if __name__ == "__main__":

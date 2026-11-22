@@ -38,6 +38,8 @@ Integrated loudness (ITU-R BS.1770, gated) against bypass, on the same pink nois
 | Clarity 10 alone | +2.1 LU |
 | Bass 10 alone | +1.0 LU |
 
+**The owner's listening preset (rig run, 23 November):** **+9.23 LU** louder than bypass on pink noise; on a hot master the limiter takes **13.9 dB** of gain reduction and the true peak is +1.09 dBTP; the tone boost peaks at **+18.5 dB** where the highest EQ slider says +8 dB (Bass/Clarity plus band overlap).
+
 A level difference of 0.5 to 1 dB is enough for most listeners to prefer the louder side, even when nothing else changed. Level-matched A/B (S07.04) is not built yet, so every listening verdict so far, including today's, compares a louder path against a quieter one. The verdict is not wrong, but it is not proof yet.
 
 ## 2. Holes in the plan and the ambition

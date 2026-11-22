@@ -20,13 +20,13 @@ sink=$(python3 -c 'import json,os,pathlib;p=pathlib.Path(os.getenv("XDG_STATE_HO
 device=$(pw-link -l -o | awk -v out="${sink}_out:output_FL" '$0 == out {getline; sub(/^ *\|-> */, ""); sub(/:.*/, ""); print; exit}')
 [[ -n $device ]] || { echo "SoniX.Pro is not routed to an output. Enable it in the app first."; exit 1; }
 echo "== live route: $sink -> $device"
-work=$(mktemp -d)
-trap 'rm -rf -- "$work"' EXIT
+work=build/rig-check
+rm -rf -- "$work"; mkdir -p "$work"
 python3 tests/rig_signal.py write "$work/test.wav"
 pw-record --target "$device" -P '{ stream.capture.sink = true }' --rate 48000 --channels 2 --format f32 "$work/live.wav" &
 recorder=$!
 sleep 1
 pw-play --target "$sink" "$work/test.wav"
-sleep 1
+sleep 1.5
 kill -INT "$recorder"; wait "$recorder" || true
 python3 tests/rig_signal.py compare "$work/test.wav" "$work/live.wav" "$preset"
